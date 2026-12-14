@@ -1,0 +1,80 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "zentao-cli"
+version = "3.1.0"
+description = "Domain-organized ZenTao CLI with modular resources and verified write plans"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "Proprietary" }
+dependencies = [
+  "click>=8.1.8",
+  "db-cli-kit",
+  "filelock>=3.18.0",
+  "httpx>=0.28.1",
+  "jinja2>=3.1.6",
+  "jsonpointer>=3.0.0",
+  "keyring>=25.6.0",
+  "markdownify>=1.2.0",
+  "platformdirs>=4.3.7",
+  "pydantic>=2.13,<3",
+  "prompt-toolkit>=3.0.51",
+  "rich>=14.0.0",
+]
+
+[project.scripts]
+zentao-cli = "zentao_cli.presentation.cli:main"
+
+[tool.uv.sources]
+db-cli-kit = { workspace = true }
+
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/zentao_cli"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-ra"
+asyncio_mode = "auto"
+markers = [
+  "live: 调用显式配置的真实禅道服务",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+
+[tool.mypy]
+plugins = ["pydantic.mypy"]
+python_version = "3.11"
+strict = true
+packages = ["zentao_cli"]
+mypy_path = "src"
+
+[[tool.mypy.overrides]]
+module = [
+  "zentao_cli.application.*",
+  "zentao_cli.domain.json",
+  "zentao_cli.platform.operations.*",
+  "zentao_cli.platform.services",
+  "zentao_cli.modules.tasks.*",
+  "zentao_cli.modules.efforts.*",
+  "zentao_cli.modules.catalog.*",
+  "zentao_cli.workflows.daily.*",
+  "zentao_cli.presentation.work_commands",
+  "zentao_cli.presentation.access_commands",
+  "zentao_cli.presentation.mutation_commands",
+  "zentao_cli.presentation.resolution_commands",
+]
+disallow_any_explicit = true
+disallow_any_unimported = true
+
+[tool.pydantic-mypy]
+init_typed = true
+init_forbid_extra = true

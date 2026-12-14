@@ -1,0 +1,118 @@
+# 禅道后端与架构说明
+
+## 依赖方向
+
+```text
+presentation -> modules (services / models / ports)
+                         ^
+                    resource adapters
+
+composition -> typed services + platform operations registry
+```
+
+`composition.py` 是唯一生产组装入口。业务命令层不解析厂商字段，也不包含分页、导出或 workflow 业务规则。系统诊断负责呈现后端连接和能力事实。
+
+## 深模块与 seam
+
+- `composition.py` 组装类型化服务容器，presentation 通过 `bugs`、`catalog`、`files`、`raw`、`ops` 等具名服务调用业务能力。Bug 与目录的用例和 adapter 分属 `modules/bugs`、`modules/catalog`，不再通过单一应用 Facade 路由所有资源。
+- 共享 backend 接口仅包含身份、文件和 raw。业务模块定义自己的 `BugPort`、`CatalogPort`、`TaskPort`、`EffortPort`，新增资源不修改共享 backend 接口。
+- `LegacySessionBackend` 和 `RestV1Backend` 管理身份及传输；业务 Legacy/REST 适配器归模块所有，通过窄传输接口调用。测试以受控 HTTP 或业务 port 替代外部禅道。
+- `AuthenticationCoordinator` 是唯一认证策略入口；Session vault 只负责 Keyring 持久化和 profile 指纹级跨进程锁，业务命令不感知缓存。
+- 厂商业务 JSON 只在各模块 adapter 中解释；Bug 的 detail/content 位于 `modules/bugs/adapters/`。领域模型保存稳定投影和明确的 raw 源事实。
+- response/error/stream、递归安全外送和原子文件提交各只有一个实现来源；不保留 v1 转换或兼容层。
+
+## Legacy 12.4.2 路由
+
+- 冷认证：`api-getsessionid.json` + `user-login.json` + 只读 `my-profile.json` 验证
+- Session 复用：从 Keyring 恢复后只读请求 `my-profile.json` 验证；失败时清除缓存并最多冷认证一次
+- 身份：`my-profile.json`
+- 项目/产品：`project-all.json` / `product-all.json`
+- 项目/产品版本：`project-build-{id}.json` / `build-browse-{id}-all-all.json`
+- 指派 Bug：`my-bug-assignedTo-*.json`
+- 项目/产品 Bug：`project-bug-*.json` / `bug-browse-*.json`
+- 详情：`bug-view-{id}.json`
+- 文件：`file-read-{id}.{ext}`
+- 指派 Bug：`POST bug-assignTo-{id}.json`（仅 `assignedTo`）
+- 解决：`POST bug-resolve-{id}.json`
+
+解决 POST 只允许：`resolution`、`resolvedBuild`、`duplicateBug`、`assignedTo`、`comment`。没有通用写 Raw、通用 POST、批量解决或跳过确认的入口。
+
+2.2 增加三个精确映射：仅备注 `bug-edit-{id}-true.json`（comment/uid）、编辑本人备注 `action-editComment-{actionId}.json`（lastComment/uid）、编辑器图片 `file-ajaxUpload-{uid}.json`（imgFile）。HTML 和站点根路径只由 Legacy adapter 生成。不能直接提交 `{id.png}` 占位符，HTML 净化会将它转义；需使用站点根目录下的 file-read 路径，由服务端处理。
+
+上传端点同时接受编辑器 `error:0/url` 和 API `status:success/data` 两种官方响应。文件 ID 经解析后返回，厂商 URL、Session 和 album 标识不外送。备注回读验证实际 img src，alt 文本中的文件引用不能代替可用图片。`getByObject` 排除 extra=editor，因此内嵌证据以目标 action 内图片引用及下载摘要核验。
+
+## 写入能力扩展（3.1）
+
+`platform/operations/` 提供记录存储、显式操作注册、发送前记录和核验调度。Bug 的 `comments.py`、`resolution.py`、`operations.py` 及任务/工时服务提供业务特有的验证。`OperationStore` 保存带摘要的计划和步骤状态，以进程锁防止同一操作竞争。计划模型归业务模块，`bootstrap/capabilities.py` 组合模块离线能力声明，服务器支持与对象权限保持 unknown 直到取得证据。
+
+新模块通过 `OperationRegistry.register(operation, handler)` 接入 `ops apply/verify/resume`，无需修改中央操作分支。处理器实现 apply、verify、resume；尚未提交的计划不能核验为成功，已尝试但结果未知的写入只能回读。旧 2.2 备注及解决记录仍可由对应处理器核验。
+
+新增操作应提供类型化意图、前置条件、精确 adapter 方法、后置验证、能力说明和恢复限制；复用协调模块，不能复制认证/回读流程或增加通用可执行 payload。
+
+已实现备注冻结计划、图片摘要、本人的备注编辑及状态保持检查。resolve 接入相同协调模块和记录，要求实际写入后的新 Resolved 历史；已完成目标仍按业务规则判定幂等。v3 使用显式操作注册表分派 apply、verify 与 resume；旧操作记录仍可读取和核验，未知结果不能盲目重放。通用批量操作和其他生命周期动作不在已实现范围内。
+
+Bug assign 复用通用冻结变更工作流：计划固定服务器范围、当前操作账号、Bug 前置字段和稳定负责人账号；执行只提交 `assignedTo`，回读同时验证目标账号和非目标业务字段保持不变。Legacy 使用 `assignTo` 专用路由，REST v1 明确不可用。
+
+## 读取与并发
+
+- 网络统一使用 `httpx.AsyncClient`。
+- 单范围按页异步迭代；多范围使用生产者、有限队列和背压。
+- 批量详情和附件使用 `TaskGroup` 与 `Semaphore`。
+- 普通本地文件继续同步流式写入，不用线程池伪装异步。
+- 所有本地提交经 `adapters/files.py` 的短退避原子替换；导出事务保留交接前已有的 Windows 占用重试语义。
+
+## 机器输出
+
+- 普通结果：`zentao-cli.response/v2`
+- 流式结果：`zentao-cli.stream/v2`，记录类型为 `item|summary|error`
+- 预期错误：稳定 `code/message/retryable/details`
+- 厂商原始事实：只允许嵌套在 `data.vendor`，含义是“未领域建模但已安全净化”
+- JSON、JSONL、人类输出、错误和 v7 证据包统一递归清理密码/Hash、Session、Token、Cookie、Authorization、Secret 和 URL 查询秘密
+- `ok:false` 必须由 console entrypoint 传播为非零退出码
+
+人类输出按目录、Bug 清单、Bug 视图、导出和解决分别渲染，不使用递归通用字典表格。
+
+## Bug 解决状态机
+
+`inspect` 只返回当前事实、结构化 Build 候选和 backend capability。`plan` 把 Build ID 或唯一完整显示名规范化为最终 ID，再校验 resolution、duplicate、状态和权限，产生确定性计划但不写入。`ops apply --plan-file` 核对冻结计划的服务器、账号、目标和前置条件后执行；`--execute` 是生成同一计划并立即执行的便捷入口。
+
+写入路径：
+
+```text
+GET before
+  -> validate and deterministic plan
+  -> frozen scope and precondition validation
+  -> one whitelisted POST
+  -> GET after
+  -> verify status/resolution/build/assignee/Resolved history
+```
+
+若 POST 超时，先 GET 判断是否已生效；不得自动重发。相同目标已解决返回幂等结果，closed 或不同解决事实返回冲突。只有完整回读匹配才返回 `verified: true`。
+
+## 能力矩阵
+
+| Capability | Legacy 12.4.2 | REST v1 |
+|---|---:|---:|
+| identity | yes | yes |
+| catalog | yes | yes |
+| build_catalog | yes | yes |
+| bug_read | yes | yes（mine 范围受限） |
+| file_read | yes | yes |
+| bug_workflow | yes | no |
+| raw_read | yes | yes |
+
+`system server probe` 和 `system doctor` 显式返回该矩阵。REST v1 未实现的 workflow 以 `CAPABILITY_UNAVAILABLE` 失败，不能静默降级。
+
+## 安全边界
+
+- 密码只从 Keyring 或 `ZENTAO_PASSWORD` 取得。
+- Legacy Session 只存入 Keyring，最长 8 小时，按规范化服务器、账号和后端的不可逆指纹隔离；锁文件名只含指纹。
+- 每个进程复用 Session 前必须只读验证身份；Legacy 只读请求明确遇到 Session 失效可刷新并重试一次。写请求绝不自动重放，发送后异常先核验。
+- `system auth store` 使旧 Session 失效；`system auth clear` 删除本地密码和 Session，不请求服务端 logout。
+- 凭据来源只返回 `environment|keyring|missing|unavailable`；doctor 复用单次认证并报告分阶段耗时。
+- 认证状态只返回 `password-login|cached-session`、是否复用和 Session age，不得返回 Session 名、ID 或 Cookie。
+- doctor 与 `org user me` 身份只返回 `id/account/display_name`。
+- `debug raw get` 拒绝绝对 URL 且只能 GET；默认摘要，JSON Pointer 投影，完整 stdout 有大小限制，文件 UTF-8 原子落盘。
+- 未经用户明确批准具体 Bug ID，真实环境不得执行 apply。
+- 真实 E2E 只运行 inspect、plan 和只读验证。
+- REST v1 尚无真实新版服务验收，必须持续作为已知限制记录。

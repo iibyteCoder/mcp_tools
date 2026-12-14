@@ -13,12 +13,15 @@ members = [
     "packages/host-cli",
     "packages/mysql-cli",
     "packages/redis-cli",
+    "packages/zentao-cli",
 ]
 
 [dependency-groups]
 dev = [
     "pytest>=8.0.0",
     "pytest-asyncio>=0.23.0",
+    "pytest-cov>=6.1.1",
+    "pywinpty>=2.0.15; sys_platform == 'win32'",
     "ruff>=0.8.0",
     "mypy>=1.13.0",
     "db-cli-kit",
@@ -28,6 +31,7 @@ dev = [
     "mysql-cli",
     "mysql-client",
     "redis-cli",
+    "zentao-cli",
 ]
 
 # Workspace package sources used by the root development group so that plain
@@ -40,6 +44,7 @@ host-cli = { workspace = true }
 mysql-cli = { workspace = true }
 mysql-client = { workspace = true }
 redis-cli = { workspace = true }
+zentao-cli = { workspace = true }
 
 # Ruff - 代码格式化 + Lint + 导入排序
 # https://docs.astral.sh/ruff/
@@ -59,7 +64,16 @@ select = ["E", "W", "F", "I", "UP", "B", "C4", "SIM", "TCH", "RUF"]
 ignore = ["E501"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["db_cli_kit", "dm_cli", "dm_client", "host_cli", "mysql_client", "mysql_cli", "redis_cli"]
+known-first-party = [
+    "db_cli_kit",
+    "dm_cli",
+    "dm_client",
+    "host_cli",
+    "mysql_client",
+    "mysql_cli",
+    "redis_cli",
+    "zentao_cli",
+]
 
 [tool.ruff.lint.per-file-ignores]
 "__init__.py" = ["F401"]
@@ -72,7 +86,11 @@ warn_return_any = true
 warn_unused_ignores = true
 
 [tool.pytest.ini_options]
-markers = ["e2e: tests that exercise the CLI against a real Redis service"]
+asyncio_mode = "auto"
+markers = [
+    "e2e: tests that exercise the CLI against a real Redis service",
+    "live: 调用显式配置的真实禅道服务",
+]
 
 [[tool.mypy.overrides]]
 module = ["aiomysql"]

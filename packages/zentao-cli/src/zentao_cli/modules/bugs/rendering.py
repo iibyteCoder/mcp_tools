@@ -1,0 +1,93 @@
+"""Resource-owned human-readable output."""
+
+import json
+from typing import Any
+
+import click
+from rich.console import Console
+from rich.table import Table
+
+_console = Console()
+
+
+def render_list(data: Any) -> None:
+    rows = data.get("bugs", []) if isinstance(data, dict) else []
+    table = Table(title="Bugs")
+    columns = ("id", "title", "status", "severity", "priority", "assigned_to")
+    for column in columns:
+        table.add_column(column)
+    for row in rows:
+        table.add_row(*(str(row.get(column) or "") for column in columns))
+    _console.print(table)
+    click.echo(f"Returned: {len(rows)}")
+
+
+def render_view(data: Any) -> None:
+    rows = data if isinstance(data, list) else [data]
+    for row in rows:
+        if not isinstance(row, dict):
+            click.echo(str(row))
+            continue
+        click.echo(f"Bug #{row.get('id', '?')}: {row.get('title', '')}")
+        for field in ("status", "severity", "priority", "bug_type"):
+            if field in row:
+                click.echo(f"{field}: {row[field]}")
+        if "steps_markdown" in row:
+            click.echo(str(row["steps_markdown"]))
+        if "actions" in row:
+            click.echo(f"timeline events: {len(row['actions'])}")
+            for action in row["actions"]:
+                actor = action.get("actor", {})
+                click.echo(
+                    f"#{action.get('id', '?')} {action.get('date', '')} "
+                    f"{actor.get('name') or actor.get('account', '')}: "
+                    f"{action.get('action_label') or action.get('action', '')}"
+                )
+                comment = action.get("comment_markdown") or action.get("comment_text")
+                if comment:
+                    click.echo(comment)
+                for change in action.get("histories", []):
+                    old = change.get("old_display") or change.get("old", "")
+                    new = change.get("new_display") or change.get("new", "")
+                    click.echo(f"  {change.get('field', '')}: {old} → {new}")
+        for section in ("context", "lifecycle", "counts", "attachments", "fields"):
+            if section in row:
+                click.echo(f"{section}: {json.dumps(row[section], ensure_ascii=False, indent=2)}")
+        if "vendor" in row:
+            click.echo("Vendor payload available (use --json for exact source facts).")
+
+
+def render_export(data: Any) -> None:
+    if not isinstance(data, dict):
+        click.echo(str(data))
+        return
+    click.echo(f"Root: {data.get('root', '')}")
+    click.echo(f"Succeeded: {data.get('succeeded', 0)} / {data.get('requested', 0)}")
+    failures = data.get("failed", [])
+    if failures:
+        click.echo(f"Failed: {len(failures)}")
+
+
+def render_resolution(data: Any) -> None:
+    if not isinstance(data, dict):
+        click.echo(str(data))
+        return
+    facts = data.get("after", data)
+    if "bug_id" in data or "bug_id" in facts:
+        click.echo(f"Bug #{data.get('bug_id', facts.get('bug_id'))}: {facts.get('status', '')}")
+        click.echo(f"Resolution: {facts.get('resolution') or '(none)'}")
+    if "plan" in data:
+        frozen = data["plan"]
+        if "intent" in frozen:
+            click.echo(f"Bug #{frozen['intent']['bug_id']}")
+        if "operation_id" in frozen:
+            click.echo(f"Operation: {frozen['operation_id']}")
+        click.echo("Resolution plan:")
+        for key, value in frozen.get("plan", frozen).get("payload", {}).items():
+            click.echo(f"  {key}: {value}")
+    if data.get("operation_id"):
+        click.echo(f"Operation: {data['operation_id']}")
+    if data.get("output"):
+        click.echo(f"Plan file: {data['output']}")
+    if "verified" in data:
+        click.echo(f"Verified: {data['verified']}")

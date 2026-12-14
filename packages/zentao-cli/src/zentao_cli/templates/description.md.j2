@@ -1,0 +1,7 @@
+# Bug #{{ bug.id }}：{{ bug.title }}
+
+> **导航：** [返回概览](README.md) · 当前页 · [历史记录](timeline.md) · [结构化元数据](metadata.json)
+
+## 复现信息
+
+{{ (bug.steps_markdown.rstrip() | description) or '（未填写复现信息）' }}

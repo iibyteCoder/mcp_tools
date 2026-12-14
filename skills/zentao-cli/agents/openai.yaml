@@ -1,0 +1,4 @@
+interface:
+  display_name: "禅道 CLI 操作"
+  short_description: "查询与导出禅道事实，冻结获准 payload，安全写入并独立回读字段与备注"
+  default_prompt: "使用 $zentao-cli 完成当前范围内的禅道 CLI 操作任务，按需读取引用并交付直接证据与准确下一步。"

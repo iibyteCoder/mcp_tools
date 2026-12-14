@@ -1,0 +1,32 @@
+# Bug #{{ bug.id }}：{{ bug.title }}
+
+> **导航：** [返回概览](README.md) · [复现信息](description.md) · 当前页 · [结构化元数据](metadata.json)
+
+## 历史记录（{{ bug.actions | length }} 条）
+
+{% if not bug.actions %}
+（无操作记录）
+{% endif %}
+{% for action in bug.actions %}
+{{ loop.index }}. `{{ action.date or '时间未知' }}`，由 **{{ action.actor | person }}** {{ action | action }}。
+{% if action.comment_html %}
+
+   > **评论**
+   >
+{{ (action.comment_markdown.rstrip() or action.comment_text) | blockquote | indent(3, true) }}
+
+{% endif %}
+{% if action.histories %}
+{% set has_diff = action.histories | selectattr('diff') | list | length > 0 %}
+   <details>
+   <summary>字段变更（{{ action.histories | length }} 项）</summary>
+
+   | 字段 | 原值 | 新值{% if has_diff %} | 差异{% endif %} |
+   | --- | --- | ---{% if has_diff %} | ---{% endif %} |
+{% for change in action.histories %}
+   | {{ change.field | field | cell }} | {{ change.old_display | value | cell }} | {{ change.new_display | value | cell }}{% if has_diff %} | {{ change.diff | value | cell }}{% endif %} |
+{% endfor %}
+   </details>
+{% endif %}
+
+{% endfor %}

@@ -1,0 +1,31 @@
+# Bug #{{ bug.id }}：{{ bug.title }}
+
+> **导航：** 当前页 · [复现信息](description.md) · [历史记录](timeline.md) · [结构化元数据](metadata.json)
+
+## 快速分诊
+
+| 字段 | 内容 |
+| --- | --- |
+| 状态 | {{ (bug.status or '-') | cell }} |
+| 严重程度 | {{ (bug.severity if bug.severity is not none else '-') | cell }} |
+| 优先级 | {{ (bug.priority if bug.priority is not none else '-') | cell }} |
+| 类型 | {{ (bug.bug_type or '-') | cell }} |
+| 产品 | {{ bug.context.product | entity | cell }} |
+| 项目 | {{ bug.context.project | entity | cell }} |
+| 当前模块 | {{ bug.context.module | entity | cell }} |
+| 当前指派 | {{ bug.lifecycle.assigned_to | person | cell }} |
+
+## 信息量
+
+- 操作：{{ metadata.counts.actions }} 条
+- 评论：{{ metadata.counts.comments }} 条
+- 字段变更：{{ metadata.counts.history_changes }} 条
+- 附件：{{ metadata.counts.attachments }} 个
+
+## 按需阅读
+
+1. [description.md](description.md)：复现步骤、实际结果、期望和正文图片。
+2. [timeline.md](timeline.md)：评论、处理过程和字段变更。
+3. [metadata.json](metadata.json)：程序可读的核心字段、上下文、生命周期和附件索引。
+4. [attachments/](attachments/)：截图和独立附件。
+5. [raw.json](raw.json)：未经领域建模但已安全净化的禅道响应，仅在审计或发现解析缺口时读取。

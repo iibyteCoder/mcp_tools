@@ -1,0 +1,16 @@
+from typing import Protocol
+
+from zentao_cli.domain.json import JsonObject
+
+from .models import Effort, EffortInput
+
+
+class EffortPort(Protocol):
+    async def list(self, task_id: int) -> list[Effort]: ...
+    async def add(self, task_id: int, value: EffortInput) -> None: ...
+    async def edit(self, effort_id: int, value: EffortInput) -> None: ...
+
+
+class LegacyWorkTransport(Protocol):
+    async def get(self, path: str) -> JsonObject: ...
+    async def post(self, path: str, fields: dict[str, str]) -> None: ...
