@@ -1,5 +1,28 @@
 # 测试计划
 
+## 3.2 Bug 创建能力验收（2026-12-15）
+
+- 新增覆盖（51 项）：`test_bug_options.py` 的表单选项解析与默认值、双信封响应、人员降级、GET-only 与 CLI 契约；`test_bug_creation_plan.py` 的零写计划、服务端权威校验、`openedBuild` 创建页来源与降级、标题/日期归一；`test_bug_creation_apply.py` 的单次写入、三态回读、超时认领恰 1 条、重复 apply 不重写、计划过期；`test_bug_creation_images.py` 的 PNG 上限与 SHA-256 冻结、上传失败不创建、提交载荷 `uid/files[]`、回读附件与步骤内嵌双条件。
+- 自动化只在 MockTransport 上运行，测试目录不向真实禅道发送 POST；真实创建验收在本批后续阶段单独执行，不以测试通过代替。
+
+本批实测（源码态，全局安装仍为 3.1.0）：
+
+```text
+cwd=packages/zentao-cli: uv run python -m pytest -q -m "not live"
+    328 passed, 7 deselected in 109.94s
+仓库根:                  uv run python -m pytest tests -q
+    6 passed in 0.06s
+uv run ruff check packages/zentao-cli/src
+    All checks passed
+uv run python -m mypy --python-version 3.11 packages/zentao-cli/src
+    Success: no issues found in 129 source files
+```
+
+- 真实只读验证（2026-12-15，`company` 配置）：`qa bug options --product-id 62 --project-id 369` 退出码 0，返回 modules=33、types=10（含 `suggest`）、versions=2、severities=4、priorities=4、assignees=9、`assignee_evidence=form-select`、`truncated=[]`，服务器默认 `codeerror/trunk/3/3`；`qa bug create` 计划模式退出码 0，生成 `zentao-cli.bug-create-plan/v1`，`payload.status=active`、`precondition.before_max_bug_id=74304`、`opened_build_source=form-options`、`assignee_evidence=form-select`，全程只读（表单选项、人员、创建页表单与产品 Bug 列表），未提交写请求。
+- 版本一致性：`pyproject.toml` 为 3.2.0；运行中 `__version__` 仍由 `src/zentao_cli/version.py` 提供，本单元不改代码，`zentao-cli --version` 仍输出 3.1.0，需在代码单元同步该常量后复验。
+- 观察项（不计入本单元结论）：当前环境 ruff 0.15.2 下 `ruff format --check src tests` 报 26 个既有文件待格式化（src 19、tests 7），与本次文档改动无关；3.2 门禁未包含格式检查。
+- 已知限制：REST v1 无 `bug.options`/`bug.create`；批量创建、生命周期写入（edit/close/activate）、通用 POST、非 PNG 附件未实现。
+
 ## 3.1 模块化 CLI 验收（2026-09-22）
 
 - 全局安装为 3.1.0；在仓库外验证版本、根帮助及离线 `system capability show effort.add`。

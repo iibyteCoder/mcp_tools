@@ -1,6 +1,6 @@
 ---
 name: zentao-cli
-description: 使用本地 zentao-cli 查询、导出禅道 Bug、任务和工时，生成日报，诊断认证与 Session，并通过冻结计划执行已获授权的 Bug 指派、解决和备注写入。适用于项目、产品、版本目录与受限 Raw GET。
+description: 使用本地 zentao-cli 查询、导出、创建禅道 Bug 与查询任务、工时，生成日报，诊断认证与 Session，并通过冻结计划执行已获授权的 Bug 创建、指派、解决和备注写入。适用于项目、产品、版本目录、Bug 创建表单与受限 Raw GET。
 ---
 
 # 禅道 CLI 操作
@@ -174,6 +174,30 @@ zentao-cli --profile company --json ops apply --plan-file .zentao/resolve-plan.j
 - 不支持批量解决、通用 POST、Raw 写入或顺带创建版本。独立备注及 PNG 证据使用下节的专用命令。
 
 未经用户明确批准具体 Bug ID，禁止在真实禅道执行 `ops apply`、可能继续写入的 `ops resume` 或 `--execute`。真实验证只允许 inspect、plan 和只读命令。
+
+## 安全创建单个 Bug
+
+用户要求“提 Bug”“报 Bug”“记录一个缺陷”只授权对明确产品创建一条 Bug；目标产品、标题、步骤和影响范围仍要有依据，不得凭空捏造复现内容。默认只生成冻结计划，核对后再执行。
+
+```powershell
+zentao-cli --profile company --json qa bug options --product-id 62 --project-id 369
+zentao-cli --profile company --json qa bug create --product-id 62 --project-id 369 `
+  --title "课堂报告页面加载失败" --steps-file .zentao/steps.txt `
+  --module-id 3874 --type codeerror --severity 3 --priority 3 `
+  --assigned-to your-account --opened-build trunk `
+  --plan-out .zentao/bug-create-plan.json
+zentao-cli --profile company --json ops apply --plan-file .zentao/bug-create-plan.json
+```
+
+规则：
+
+- 表单是唯一权威：类型、模块、严重度、优先级、影响版本和可指派账号以 `qa bug options` 与创建页为准，不用本地枚举拒绝服务端合法值（如 `suggest`）。人员端点不可用时 `assignee_evidence=unavailable`，不据此拦 `--assigned-to`。
+- 默认零 POST；`--execute` 或 `ops apply` 按同一计划只提交一次。`--steps` 与 `--steps-file` 必须二选一，`--plan-out` 不覆盖已有文件。
+- 回读三态：`created`（含超时后按“标题相同 + 当前账号 + ID 大于冻结边界”恰 1 条认领）、`duplicate_existing`（返回既有同名 Bug）、无法证明时稳定错误。不得重发；先 `ops verify` 只读核验。
+- 执行前出现新的同标题候选返回 `PLAN_STALE`，重新生成计划；每次新计划都是新的业务意图，不能拿它掩盖尚未查清的结果。
+- 影响版本只以创建页表单为准；创建页不可读时降级为 `field-options` 或 `unvalidated`，不因上游字段端点的少量选项误拒。
+- 图片仅 PNG、单张 ≤ 10 MiB、最多 10 张；计划冻结 SHA-256，上传未成功则不创建。
+- 仅 Legacy 后端。不支持批量创建、`edit/close/activate` 等生命周期写入、REST 写和非 PNG 附件；旧版操作记录不再核验（`UNSUPPORTED_RECORD`），需重新生成计划。
 
 ## 独立备注、PNG 证据与本人备注编辑
 

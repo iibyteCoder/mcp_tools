@@ -34,6 +34,9 @@ composition -> typed services + platform operations registry
 - 文件：`file-read-{id}.{ext}`
 - 指派 Bug：`POST bug-assignTo-{id}.json`（仅 `assignedTo`）
 - 解决：`POST bug-resolve-{id}.json`
+- 创建表单选项：`bug-ajaxGetBugFieldOptions-{product_id}-{project_id}.json`
+- 可指派账号：`bug-ajaxLoadAssignedTo-{project_id}.json`（有项目）或 `bug-ajaxLoadProjectTeamMembers-{product_id}.json`（无项目），返回 HTML `<select>`
+- 创建页与提交：`bug-create-{product_id}-{branch}-{module_id}-{project_id}.html`；GET 读取表单，POST 回同一页面
 
 解决 POST 只允许：`resolution`、`resolvedBuild`、`duplicateBug`、`assignedTo`、`comment`。没有通用写 Raw、通用 POST、批量解决或跳过确认的入口。
 
@@ -45,13 +48,27 @@ composition -> typed services + platform operations registry
 
 `platform/operations/` 提供记录存储、显式操作注册、发送前记录和核验调度。Bug 的 `comments.py`、`resolution.py`、`operations.py` 及任务/工时服务提供业务特有的验证。`OperationStore` 保存带摘要的计划和步骤状态，以进程锁防止同一操作竞争。计划模型归业务模块，`bootstrap/capabilities.py` 组合模块离线能力声明，服务器支持与对象权限保持 unknown 直到取得证据。
 
-新模块通过 `OperationRegistry.register(operation, handler)` 接入 `ops apply/verify/resume`，无需修改中央操作分支。处理器实现 apply、verify、resume；尚未提交的计划不能核验为成功，已尝试但结果未知的写入只能回读。旧 2.2 备注及解决记录仍可由对应处理器核验。
+新模块通过 `OperationRegistry.register(operation, handler)` 接入 `ops apply/verify/resume`，无需修改中央操作分支。处理器实现 apply、verify、resume；尚未提交的计划不能核验为成功，已尝试但结果未知的写入只能回读。旧版操作记录仍可用 `ops show` 查看，但不再核验：缺少当前 `schema_version` 的解决记录在 verify/resume 时返回 `UNSUPPORTED_RECORD`，需用当前版本重新生成计划。
 
 新增操作应提供类型化意图、前置条件、精确 adapter 方法、后置验证、能力说明和恢复限制；复用协调模块，不能复制认证/回读流程或增加通用可执行 payload。
 
-已实现备注冻结计划、图片摘要、本人的备注编辑及状态保持检查。resolve 接入相同协调模块和记录，要求实际写入后的新 Resolved 历史；已完成目标仍按业务规则判定幂等。v3 使用显式操作注册表分派 apply、verify 与 resume；旧操作记录仍可读取和核验，未知结果不能盲目重放。通用批量操作和其他生命周期动作不在已实现范围内。
+已实现备注冻结计划、图片摘要、本人的备注编辑及状态保持检查。resolve 接入相同协调模块和记录，要求实际写入后的新 Resolved 历史；已完成目标仍按业务规则判定幂等。v3 使用显式操作注册表分派 apply、verify 与 resume；旧操作记录只读可见但不再核验，未知结果不能盲目重放。通用批量操作和其他生命周期动作不在已实现范围内。
 
 Bug assign 复用通用冻结变更工作流：计划固定服务器范围、当前操作账号、Bug 前置字段和稳定负责人账号；执行只提交 `assignedTo`，回读同时验证目标账号和非目标业务字段保持不变。Legacy 使用 `assignTo` 专用路由，REST v1 明确不可用。
+
+## 创建能力（3.2）
+
+`qa bug options` 只读，`qa bug create` 的计划与执行复用同一 `OperationPipeline`：`BugCreateService` 只声明业务意图、前置条件、单次发送与回读，写一次、记录状态和错误映射由管线统一负责；有图片时 `prepare` 走备注同款 `UploadStepRunner`，不存在第二套上传状态机。
+
+创建表单是唯一权威来源：字段选项端点提供模块、类型、严重度、优先级与版本；可指派账号来自人员 `select`（HTML）；`openedBuild` 只认创建页表单。类型集合保持开放，服务端返回的 `suggest` 等值不会被本地枚举拒绝；人员端点失败降级为 `assignee_evidence=unavailable`，创建页不可读时依次降级为 `field-options` 或 `unvalidated`，都不阻断创建。
+
+计划 schema 为 `zentao-cli.bug-create-plan/v1`，冻结白名单载荷（`status=active`，有图片时补 `uid` 与 `files[]`，不发送 `os/browser/story/task`）、`before_max_bug_id`、同标题候选、指派证据和图片 SHA-256。回读只允许三种结论：`created`、`duplicate_existing`、`unknown`（命令以稳定错误失败）；POST 超时后仅在「标题相同 + 打开者是计划账号 + ID 大于冻结边界」恰好 1 条时认领，否则返回 `WRITE_OUTCOME_UNKNOWN` 且绝不重发；出现新的同标题候选时计划返回 `PLAN_STALE`。
+
+图片仅 PNG、单张 ≤ 10 MiB、最多 10 张；先逐张上传再提交同一表单，上传失败返回 `OPERATION_NOT_SUBMITTED` 且不创建；回读同时校验附件 ID 与步骤内 `file-read-{id}.png` 引用。
+
+旧版操作记录不再核验：`ops verify`/`ops resume` 对缺少当前 `schema_version` 的解决记录返回 `UNSUPPORTED_RECORD`，创建计划只由 `zentao-cli.bug-create-plan/v1` 生成并核验；未知结果一律先只读核验，不重放。
+
+能力目录新增 `bug.options` 与 `bug.create`：仅 Legacy，`verification` 为 `controlled-tests`，`server_support` 与 `permission` 保持 unknown，直到取得证据。未实现：批量创建、`edit/close/activate` 等生命周期写入、REST 写、非 PNG 附件与通用 POST。
 
 ## 读取与并发
 
@@ -101,7 +118,7 @@ GET before
 | bug_workflow | yes | no |
 | raw_read | yes | yes |
 
-`system server probe` 和 `system doctor` 显式返回该矩阵。REST v1 未实现的 workflow 以 `CAPABILITY_UNAVAILABLE` 失败，不能静默降级。
+`system server probe` 和 `system doctor` 显式返回该矩阵。REST v1 未实现的 workflow 以 `CAPABILITY_UNAVAILABLE` 失败，不能静默降级。`system capability list|show` 另行给出操作级能力：`bug.list`/`bug.show`/`bug.export` 在 Legacy 与 REST v1 都声明可用；`bug.options`、`bug.create`、`bug.assign`、`bug.resolve`、`bug.comment`、`bug.comment.edit` 仅 Legacy。
 
 ## 安全边界
 

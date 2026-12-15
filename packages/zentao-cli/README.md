@@ -1,6 +1,6 @@
 # zentao-cli
 
-面向用户、脚本和智能体的禅道 CLI 3.1。按业务领域组织命令，支持 Bug 查询、证据导出与稳定账号指派、任务查看和编辑、工时登记与本人记录编辑、每日工作汇总。写操作共享冻结计划、操作记录和业务回读核验。
+面向用户、脚本和智能体的禅道 CLI 3.2.0。按业务领域组织命令，支持 Bug 查询、证据导出、稳定账号指派与安全创建、任务查看和编辑、工时登记与本人记录编辑、每日工作汇总。写操作共享冻结计划、操作记录和业务回读核验。
 
 当前已在禅道 12.4.2 Legacy Session API 上完成真实只读验证。REST v1 adapter 已隔离，但尚无真实新版环境验收，且明确报告不支持 Bug workflow。
 
@@ -50,7 +50,7 @@ project build list
 project task list|show|inspect|edit
 work effort list|add|edit
 work daily show|export
-qa bug list|show|export|assign|resolve|comment
+qa bug list|show|export|options|create|assign|resolve|comment
 system capability list|show
 ops apply|show|verify|resume
 system file download
@@ -176,6 +176,42 @@ zentao-cli --profile company --json ops apply --plan-file assign-plan.json
 
 指派计划只提交 `assignedTo` 字段，执行前校验 Bug 的冻结前置字段，执行后回读确认负责人账号且其他业务字段未被改变。POST 超时或回读失败时先用 `ops verify` 只读核验；`ops resume` 遵循操作记录，仅在尚未提交时继续，已尝试写入不会自动重发；REST v1 不支持该操作。
 
+## 创建 Bug
+
+`qa bug create` 默认只生成冻结计划，不发送 POST；`--execute` 才按同一计划提交一次，也可以把 `--plan-out` 保存的计划交给 `ops apply --plan-file` 执行。创建与任务、工时、备注、解决写入共用冻结计划、操作记录和业务回读核验；`qa bug options` 只读发现创建表单。两者都只支持 Legacy 后端，REST v1 返回 `CAPABILITY_UNAVAILABLE`。
+
+```powershell
+# 只读：模块树、类型、严重度、优先级、影响版本、可指派账号与服务器默认值
+zentao-cli --profile company --json qa bug options --product-id 62 --project-id 369
+
+# 默认只生成冻结计划（零 POST），可先审阅再执行
+zentao-cli --profile company --json qa bug create --product-id 62 --project-id 369 `
+  --title "课堂报告页面加载失败" --steps-file .zentao\steps.txt `
+  --module-id 3874 --type codeerror --severity 3 --priority 3 `
+  --assigned-to your-account --opened-build trunk `
+  --plan-out .zentao\bug-create-plan.json
+
+# 显式执行：同一计划只写入一次
+zentao-cli --profile company --json ops apply --plan-file .zentao\bug-create-plan.json
+```
+
+参数：`--product-id`、`--title` 必需；`--steps` 与 `--steps-file` 必须且只能二选一；`--type`、`--severity 1-4`、`--priority 1-4`、`--assigned-to`、`--module-id`、`--project-id`、`--branch`、`--opened-build`（可重复）、`--mailto`（可重复）、`--keywords`、`--deadline`、`--image`（可重复，PNG）、`--plan-out`、`--execute`。`--plan-out` 拒绝覆盖已存在文件；`--execute` 是生成同一计划并立即执行的便捷入口。
+
+`qa bug options` 只发送 GET。模块、类型、严重度、优先级、影响版本和可指派账号以服务端表单为权威来源：本地不设类型硬白名单（服务端返回的 `suggest` 等值照常可用），默认类型/版本/等级取服务端选项；`assignee_evidence` 为 `form-select|unavailable`，`truncated` 标出被截断的集合。人员列表不可用时降级为 `unavailable`，不阻断表单选项，也不在本地拒绝 `--assigned-to`。
+
+创建语义：
+
+- 计划冻结白名单载荷与前置状态（产品、项目、模块、`before_max_bug_id`、同标题候选、影响版本来源）；每次重新生成计划都是新的业务意图，同一计划重复执行只做核验、不重写。
+- `openedBuild` 只以创建页表单为准；创建页不可读时依次降级为字段选项 `field-options` 或 `unvalidated`，不拿上游字段端点的少量选项误拒表单合法值。`branch` 仍按服务端版本选项校验。
+- 回读只有三种结论：`created`（本次新建）、`duplicate_existing`（同名 Bug 已存在，返回既有 ID）、`unknown`（无法证明，命令以稳定错误失败，不重发）。三态用于回读归类，不会阻止提交同标题 Bug；计划会把同名候选冻结进前置状态供人工核对。
+- POST 超时或结果不确定时先回读产品最近 Bug：仅当「标题相同 + 打开者是当前账号 + ID 大于冻结的 `before_max_bug_id`」恰好命中 1 条才认领为 `created`（`adopted: true`）；多条候选或无法唯一定位时返回 `WRITE_OUTCOME_UNKNOWN`，绝不自动重发。执行前若出现新的同标题候选，计划返回 `PLAN_STALE`，需重新生成。
+- 图片仅 PNG：单张 ≤ 10 MiB、最多 10 张；计划冻结每张的路径、字节数和 SHA-256，执行时字节变化即拒绝。图片先逐张上传再提交同一表单；上传未成功则不创建（`OPERATION_NOT_SUBMITTED`）。回读同时校验图片文件 ID 出现在附件中，且 `file-read-{id}.png` 出现在步骤正文。
+- 标题必须单行且 ≤ 255 字符，步骤 ≤ 20 000 字符，截止日期为 ISO 日期（`YYYY-MM-DD`）；`--opened-build`、`--mailto`、`--keywords` 支持逗号或空格分隔并去重（上限 5/5/10）。
+- 类型、模块、等级、指派账号不在服务端选项内时分别返回 `TYPE_NOT_AVAILABLE`、`MODULE_NOT_IN_TREE`、`LEVEL_NOT_AVAILABLE`、`ASSIGNEE_NOT_AVAILABLE`。
+- 不支持批量创建、`edit/close/activate` 等生命周期写入、REST 写和非 PNG 附件。`system capability show bug.create` 报告 legacy-only、单目标、服务端权威、`png` 附件与 10 张/10 MiB 上限；`bug.options` 报告 legacy-only、服务端权威，`limits.includes` 声明 `modules/types/versions`，命令同时返回严重度、优先级与可指派账号。
+
+`qa bug create` 与 `qa bug options` 的真实服务覆盖以本批验收报告为准；能力目录当前把它们标记为 `controlled-tests`。
+
 ## 备注、图片与操作恢复
 
 ```powershell
@@ -195,6 +231,8 @@ zentao-cli --profile company --json ops verify OPERATION_UUID
 编辑本人已有备注：在生成计划时增加 `--edit-action ACTION_ID`。它替换该备注的完整正文和内嵌图片，不保留未列入新计划的图片引用；不会删除旧文件。计划冻结旧备注摘要，执行前检查归属、类型及内容未变化。只允许该 Bug 下当前账号创建的 Commented 记录。
 
 同一计划重复 apply 会读取本地记录并验证，绝不盲目重发。每次新建 plan 都代表新的业务意图，即使正文相同也不是重试。请求超时、部分上传或崩溃后先用 `ops verify`，它只读取远端。`ops resume UUID` 仅能继续尚未写入的备注计划，或验证已尝试的提交；不能跨进程重建已丢失的上传 album，不自动重传或清理孤立文件。resolve 也使用冻结计划与执行记录，不提供自动重发。
+
+旧版本（2.2）操作记录不再核验：`ops verify`/`ops resume` 对缺少当前 `schema_version` 的解决记录返回 `UNSUPPORTED_RECORD`，需用当前版本重新生成计划。
 
 独立备注、本人备注编辑及图片发布已在 Legacy 12.4.2 上实际核验。REST v1 暂不支持这些写入。`system capability` 给出操作级实现能力和限制，不能代表当前对象授权；未知权限如实报告 unknown。
 
@@ -243,7 +281,8 @@ composition -> typed services + operations registry
 
 - `presentation/`：Click 入口、response/stream 协议、渲染器注册和显式 REPL。
 - `presentation/work_commands.py`：任务、工时与日报命令适配；`bootstrap/work.py`：组装相关服务。跨资源命令和生产组装不放在单个资源模块内。
-- `modules/`：资源服务、模型、ports、Legacy/REST adapter 与专用渲染器；Bug 的解决、备注、视图和证据导出均在 Bug 模块内。
+- `presentation/creation_commands.py`：Bug 创建表单发现与创建命令适配；创建复用备注的编辑器图片上传状态机，不新增第二套上传实现。
+- `modules/`：资源服务、模型、ports、Legacy/REST adapter 与专用渲染器；Bug 的创建、解决、备注、视图和证据导出均在 Bug 模块内。
 - `application/`：类型化服务容器和 raw 读取投影，不再汇集业务方法。
 - `platform/operations/`：显式操作注册和共享执行、核验、恢复入口。
 - `domain/`：共享配置、身份、结果、错误和文件传输模型；业务模型归各资源模块。
