@@ -76,21 +76,17 @@ async def test_frozen_resolve_rejects_stale_and_foreign_plan(tmp_path):
 
 
 @pytest.mark.parametrize("submitted", [True, False])
-async def test_old_resolution_recovery_rejects_wrong_target_or_unsubmitted_record(
-    tmp_path, submitted
-):
+async def test_old_resolution_record_verify_is_unsupported(tmp_path, submitted):
+    """U9: the legacy recovery path is gone; old journals are rejected unread."""
+
     from uuid import uuid4
 
-    from zentao_cli.modules.bugs.resolution import ResolutionWorkflow
     from zentao_cli.modules.bugs.resolution_models import build_resolve_plan
 
-    class WrongTargetGateway(Gateway):
-        async def bug(self, bug_id):
-            return await super().bug(999)
-
-    gateway = WrongTargetGateway() if submitted else Gateway()
+    gateway = Gateway()
     gateway.writes = 1
     store = OperationStore(tmp_path, "s")
+    handler = BugResolutionService(gateway, store)
     intent = ResolveIntent(
         bug_id=7, mode="apply", resolution="fixed", build="trunk", comment="修复", confirm=7
     )
@@ -109,12 +105,14 @@ async def test_old_resolution_recovery_rejects_wrong_target_or_unsubmitted_recor
         record["steps"] = {"submit": {"state": "unknown"}}
         record["state"] = "unknown"
         store.save(record)
+    reads_before = gateway.reads
     with pytest.raises(CommandError) as raised:
-        await ResolutionWorkflow(gateway, store).verify_record(record)
-    assert raised.value.code == (
-        "WRITE_OUTCOME_UNKNOWN" if submitted else "OPERATION_NOT_SUBMITTED"
-    )
+        await handler.verify(record)
+    assert raised.value.code == "UNSUPPORTED_RECORD"
+    assert raised.value.details["operation_id"] == record["operation_id"]
+    # The guard runs before any read-back or resend.
     assert gateway.writes == 1
+    assert gateway.reads == reads_before
 
 
 async def test_legacy_record_without_schema_version_is_unsupported(tmp_path):
