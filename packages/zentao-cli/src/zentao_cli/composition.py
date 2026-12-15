@@ -71,6 +71,7 @@ class ApplicationRuntime:
             connection=self._client,
             bugs=bugs.query,
             bug_ops=bugs.operations,
+            bug_creation=bugs.creation,
             catalog=catalog,
             files=FileService(self._client),
             raw=RawService(self._client),

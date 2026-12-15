@@ -15,6 +15,11 @@ CAPABILITIES = (
         for operation in (BugOperation.LIST, BugOperation.SHOW, BugOperation.EXPORT)
     ),
     OperationCapability(
+        operation=BugOperation.OPTIONS,
+        backends=(BackendName.LEGACY,),
+        limits={"server_authoritative": True, "includes": ["modules", "types", "versions"]},
+    ),
+    OperationCapability(
         operation=BugOperation.ASSIGN,
         backends=(BackendName.LEGACY,),
         limits={"single_target": True, "account_field": BugVendorField.ASSIGNED_TO.value},

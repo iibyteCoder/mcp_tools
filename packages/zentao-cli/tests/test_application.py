@@ -149,7 +149,18 @@ async def test_identity_is_a_strict_whitelist_projection() -> None:
     }
 
     identity = await ZentaoApplication(
-        gateway, BugQueryService(gateway), None, None, None, None, None, None, None, None, None
+        gateway,
+        BugQueryService(gateway),
+        None,
+        None,
+        None,
+        None,
+        None,
+        None,
+        None,
+        None,
+        None,
+        None,
     ).identity()
 
     assert identity.model_dump(mode="json") == {

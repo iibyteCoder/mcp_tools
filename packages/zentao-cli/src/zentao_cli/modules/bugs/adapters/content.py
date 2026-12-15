@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from html import unescape
 from html.parser import HTMLParser
+from typing import NamedTuple
 
 from markdownify import markdownify
 
@@ -36,6 +37,55 @@ class _TextExtractor(HTMLParser):
     def text(self) -> str:
         lines = [line.strip() for line in unescape("".join(self.parts)).splitlines()]
         return "\n".join(line for line in lines if line)
+
+
+class SelectOption(NamedTuple):
+    value: str
+    label: str
+
+
+class _SelectParser(HTMLParser):
+    """Collect `<option value="...">label</option>` pairs from one vendor select."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.collected: list[SelectOption] = []
+        self._value: str | None = None
+        self._title = ""
+        self._text: list[str] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag != "option":
+            return
+        attributes = {key: value or "" for key, value in attrs}
+        self._value = attributes.get("value", "")
+        self._title = attributes.get("title", "")
+        self._text = []
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag != "option" or self._value is None:
+            return
+        text = " ".join("".join(self._text).split())
+        # The empty-value option is the form placeholder, not an assignable account.
+        if self._value:
+            self.collected.append(SelectOption(self._value, text or self._title))
+        self._value = None
+
+    def handle_data(self, data: str) -> None:
+        if self._value is not None:
+            self._text.append(data)
+
+
+def select_options(content: str) -> tuple[SelectOption, ...]:
+    """Parse one vendor `<select>`; malformed or foreign markup yields no options."""
+
+    parser = _SelectParser()
+    try:
+        parser.feed(content)
+        parser.close()
+    except Exception:  # HTMLParser can reject hostile markup; discovery degrades.
+        return ()
+    return tuple(parser.collected)
 
 
 def file_references(content: str) -> tuple[tuple[int, str], ...]:
@@ -109,4 +159,4 @@ def html_to_markdown(content: str, attachment_dir: str = "attachments") -> str:
     return f"{result}\n" if result else ""
 
 
-__all__ = ["file_references", "html_to_markdown", "html_to_text"]
+__all__ = ["SelectOption", "file_references", "html_to_markdown", "html_to_text", "select_options"]

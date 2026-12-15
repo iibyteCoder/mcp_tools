@@ -91,3 +91,43 @@ def render_resolution(data: Any) -> None:
         click.echo(f"Plan file: {data['output']}")
     if "verified" in data:
         click.echo(f"Verified: {data['verified']}")
+
+
+def render_options(data: Any) -> None:
+    """Show the server-provided creation form without hiding any option set."""
+
+    if not isinstance(data, dict):
+        click.echo(str(data))
+        return
+    project = data.get("project_id")
+    scope = f"product {data.get('product_id', '?')}"
+    click.echo(f"Scope: {scope}" + (f" / project {project}" if project else ""))
+    defaults = data.get("defaults", {})
+    if isinstance(defaults, dict):
+        click.echo(
+            "Defaults: "
+            f"type={defaults.get('type', '')} "
+            f"version={defaults.get('version', '')} "
+            f"severity={defaults.get('severity', '')} "
+            f"priority={defaults.get('priority', '')}"
+        )
+    for field in ("types", "versions", "severities", "priorities"):
+        options = data.get(field, [])
+        rendered = ", ".join(
+            f"{item.get('value')}={item.get('label')}"
+            if item.get("label")
+            else str(item.get("value"))
+            for item in options
+            if isinstance(item, dict)
+        )
+        click.echo(f"{field.capitalize()}: {rendered or '(none)'}")
+    modules = data.get("modules", [])
+    click.echo(f"Modules: {len(modules) if isinstance(modules, list) else 0}")
+    assignees = data.get("assignees", [])
+    evidence = data.get("assignee_evidence", "")
+    click.echo(
+        f"Assignees: {len(assignees) if isinstance(assignees, list) else 0} ({evidence})"
+    )
+    truncated = data.get("truncated", [])
+    if truncated:
+        click.echo(f"Truncated: {', '.join(str(item) for item in truncated)}")

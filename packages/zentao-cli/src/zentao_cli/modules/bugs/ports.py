@@ -7,7 +7,9 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from zentao_cli.domain import BackendCapabilities, DownloadResult, IdentitySummary, Profile
+from zentao_cli.modules.bugs.creation_models import BugFormOptions
 from zentao_cli.modules.bugs.models import BugDetail, BugQuery, BugSummary
+from zentao_cli.modules.catalog.models import PersonReference
 
 
 class BugReadPort(Protocol):
@@ -49,4 +51,18 @@ class BugWritePort(Protocol):
     async def upload_image(self, name: str, content: bytes, uid: str) -> dict[str, Any]: ...
 
 
-__all__ = ["BugReadPort", "BugWritePort"]
+class BugFormPort(Protocol):
+    """Read-only discovery of the Bug creation form; never writes."""
+
+    @property
+    def backend_name(self) -> str: ...
+
+    async def form_options(
+        self, product_id: int, project_id: int | None
+    ) -> BugFormOptions: ...
+    async def assignables(
+        self, product_id: int, project_id: int | None
+    ) -> tuple[PersonReference, ...]: ...
+
+
+__all__ = ["BugFormPort", "BugReadPort", "BugWritePort"]

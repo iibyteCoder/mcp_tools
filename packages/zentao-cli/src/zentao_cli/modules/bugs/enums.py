@@ -1,6 +1,6 @@
 """Known Bug operation and vendor action identifiers; wire values stay stable."""
 
-from enum import StrEnum
+from enum import IntEnum, StrEnum
 
 
 class BugExportSchema(StrEnum):
@@ -38,6 +38,7 @@ class BugOperation(StrEnum):
     LIST = "bug.list"
     SHOW = "bug.show"
     EXPORT = "bug.export"
+    OPTIONS = "bug.options"
     ASSIGN = "bug.assign"
     RESOLVE = "bug.resolve"
     COMMENT = "bug.comment"
@@ -61,6 +62,54 @@ class BugAssignmentError(StrEnum):
     """Stable validation errors specific to the assignment boundary."""
 
     INVALID_TARGET = "INVALID_ASSIGNMENT_TARGET"
+
+
+class BugFormError(StrEnum):
+    """Stable validation errors specific to Bug form discovery."""
+
+    INVALID_SCOPE = "INVALID_FORM_SCOPE"
+    OPTIONS_UNAVAILABLE = "FORM_OPTIONS_UNAVAILABLE"
+    ASSIGNEES_UNAVAILABLE = "ASSIGNEES_UNAVAILABLE"
+
+
+class BugType(StrEnum):
+    """Known Bug types; the server option list stays authoritative and open."""
+
+    CODE_ERROR = "codeerror"
+    CONFIG = "config"
+    INSTALL = "install"
+    SECURITY = "security"
+    PERFORMANCE = "performance"
+    STANDARD = "standard"
+    AUTOMATION = "automation"
+    DESIGN_DEFECT = "designdefect"
+    SUGGEST = "suggest"
+    OTHERS = "others"
+
+
+class BugSeverity(IntEnum):
+    """Known Bug severity levels; the server option list stays authoritative."""
+
+    LEVEL_1 = 1
+    LEVEL_2 = 2
+    LEVEL_3 = 3
+    LEVEL_4 = 4
+
+
+class BugPriority(IntEnum):
+    """Known Bug priority levels; the server option list stays authoritative."""
+
+    LEVEL_1 = 1
+    LEVEL_2 = 2
+    LEVEL_3 = 3
+    LEVEL_4 = 4
+
+
+class AssigneeEvidence(StrEnum):
+    """How the assignable-account list was obtained."""
+
+    FORM_SELECT = "form-select"
+    UNAVAILABLE = "unavailable"
 
 
 class BugActionType(StrEnum):

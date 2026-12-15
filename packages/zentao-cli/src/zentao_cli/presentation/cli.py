@@ -25,6 +25,7 @@ from .bug_commands import register_bugs
 from .catalog_commands import register_catalog
 from .config_commands import register_config, render_profiles
 from .context import AppContext
+from .creation_commands import register_creation
 from .errors import map_error
 from .mutation_commands import register_mutations
 from .output import emit_result, register_renderer
@@ -200,6 +201,7 @@ register_config(system_group)
 register_access(system_group, org_group)
 register_catalog(project_group, product_group)
 bugs_group = register_bugs(qa_group)
+register_creation(bugs_group)
 register_resolution(bugs_group)
 register_assignment(bugs_group)
 register_mutations(system_group, bugs_group, ops_group)
@@ -213,6 +215,7 @@ for command_name, renderer in {
     "qa.bug.list": bug_rendering.render_list,
     "qa.bug.show": bug_rendering.render_view,
     "qa.bug.export": bug_rendering.render_export,
+    "qa.bug.options": bug_rendering.render_options,
     "qa.bug.resolve": bug_rendering.render_resolution,
     "system.profile.list": render_profiles,
     "project.task.list": task_rendering.render_list,

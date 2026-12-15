@@ -16,9 +16,15 @@ from zentao_cli.domain import (
     DownloadResult,
     IdentitySummary,
 )
+from zentao_cli.modules.bugs.adapters.creation import (
+    build_assignables,
+    build_form_options,
+    creation_adapter,
+)
 from zentao_cli.modules.bugs.adapters.detail import build_bug_detail
 from zentao_cli.modules.bugs.adapters.legacy import LegacyBugAdapter
 from zentao_cli.modules.bugs.adapters.rest import RestBugAdapter
+from zentao_cli.modules.bugs.creation_models import BugFormOptions
 from zentao_cli.modules.bugs.enums import BugVendorField
 from zentao_cli.modules.bugs.models import (
     BugDetail,
@@ -28,6 +34,7 @@ from zentao_cli.modules.bugs.models import (
     BugSummary,
     Page,
 )
+from zentao_cli.modules.catalog.models import PersonReference
 
 
 def _records(value: Any) -> list[Mapping[str, Any]]:
@@ -222,6 +229,26 @@ class BugGateway:
         return await self.connection.write(
             lambda backend: resource_adapter(backend).edit_comment(action_id, body, uid, images)
         )
+
+    async def form_options(
+        self, product_id: int, project_id: int | None
+    ) -> BugFormOptions:
+        data = await self.connection.read(
+            lambda backend: creation_adapter(backend).form_options(
+                product_id, project_id or 0
+            )
+        )
+        return build_form_options(data)
+
+    async def assignables(
+        self, product_id: int, project_id: int | None
+    ) -> tuple[PersonReference, ...]:
+        content = await self.connection.read(
+            lambda backend: creation_adapter(backend).assignables_html(
+                product_id, project_id or 0
+            )
+        )
+        return build_assignables(content)
 
 
 def resource_adapter(backend: BackendPort) -> LegacyBugAdapter | RestBugAdapter:

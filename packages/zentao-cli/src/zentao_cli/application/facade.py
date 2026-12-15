@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 
 from zentao_cli.adapters.gateway import ZentaoGateway
 from zentao_cli.domain import AuthenticationState, BackendCapabilities, IdentitySummary, ProbeResult
+from zentao_cli.modules.bugs.creation import BugCreationService
 from zentao_cli.modules.bugs.operations import BugOperations
 from zentao_cli.modules.bugs.service import BugQueryService
 from zentao_cli.modules.catalog.service import CatalogService
@@ -24,6 +25,7 @@ class ZentaoApplication:
     connection: ZentaoGateway
     bugs: BugQueryService
     bug_ops: BugOperations
+    bug_creation: BugCreationService
     catalog: CatalogService
     files: FileService
     raw: RawService
