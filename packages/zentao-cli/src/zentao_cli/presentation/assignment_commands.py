@@ -37,7 +37,7 @@ def register_assignment(bugs_group: click.Group) -> None:
             raise click.UsageError("计划输出文件已存在，请使用新路径")
 
         async def run(app: ZentaoApplication) -> OperationResult:
-            plan = await app.bugs.plan_assignment(bug_id, assignee)
+            plan = await app.bug_ops.assignment.plan(bug_id, assignee)
             if plan_out:
                 write_json_atomic(plan_out, plan)
             if execute_now:

@@ -67,7 +67,7 @@ def register_mutations(system: click.Group, bugs: click.Group, ops: click.Group)
 
         async def run(app: ZentaoApplication) -> OperationResult:
             if inspect_mode:
-                return await app.bugs.comment_inspect(bug_id)
+                return await app.bug_ops.comment.inspect(bug_id)
             if plan_file:
                 typed = CommentPlan.model_validate_json(plan_file.read_text(encoding="utf-8-sig"))
                 if typed.bug_id != bug_id:
@@ -75,7 +75,9 @@ def register_mutations(system: click.Group, bugs: click.Group, ops: click.Group)
                 plan = parse_json_object(typed.model_dump(mode="json"))
             else:
                 value = body_file.read_text(encoding="utf-8-sig") if body_file else body or ""
-                plan = await app.bugs.comment_plan(bug_id, value, attachment, edit_action)
+                plan = await app.bug_ops.comment.plan_document(
+                    bug_id, value, attachment, edit_action=edit_action
+                )
             if plan_out:
                 write_json_atomic(plan_out, plan)
             if execute_mode:

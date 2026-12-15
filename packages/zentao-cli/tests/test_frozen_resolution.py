@@ -5,7 +5,7 @@ import pytest
 
 from zentao_cli.domain import BackendCapabilities, CommandError, IdentitySummary
 from zentao_cli.modules.bugs.adapters.detail import build_bug_detail
-from zentao_cli.modules.bugs.operations import ResolveHandler
+from zentao_cli.modules.bugs.resolution import BugResolutionService
 from zentao_cli.modules.bugs.resolution_models import ResolveIntent
 from zentao_cli.platform.operations.store import OperationStore
 
@@ -47,7 +47,7 @@ class Gateway:
 
 async def test_frozen_resolve_plan_recovers_timeout_without_duplicate_write(tmp_path):
     gateway = Gateway()
-    handler = ResolveHandler(gateway, OperationStore(tmp_path, "s"))
+    handler = BugResolutionService(gateway, OperationStore(tmp_path, "s"))
     plan = await handler.plan(
         ResolveIntent(bug_id=7, mode="plan", resolution="fixed", build="trunk", comment="修复")
     )
@@ -59,7 +59,7 @@ async def test_frozen_resolve_plan_recovers_timeout_without_duplicate_write(tmp_
 
 async def test_frozen_resolve_rejects_stale_and_foreign_plan(tmp_path):
     gateway = Gateway()
-    handler = ResolveHandler(gateway, OperationStore(tmp_path, "s"))
+    handler = BugResolutionService(gateway, OperationStore(tmp_path, "s"))
     plan = await handler.plan(
         ResolveIntent(bug_id=7, mode="plan", resolution="fixed", build="trunk", comment="修复")
     )

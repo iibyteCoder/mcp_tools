@@ -11,7 +11,7 @@ from zentao_cli.modules.tasks.enums import TaskError, TaskStatus
 from zentao_cli.modules.tasks.ports import TaskPort
 from zentao_cli.platform.operations.models import JournalRecord, OperationError
 from zentao_cli.platform.operations.store import OperationStore
-from zentao_cli.platform.operations.workflow import MutationWorkflow
+from zentao_cli.platform.operations.workflow import OperationPipeline
 
 from .enums import EffortError, EffortOperation
 from .limits import MAX_EFFORTS_PER_TASK
@@ -27,6 +27,9 @@ from .ports import EffortPort
 
 
 class EffortService:
+    plan_type = EffortPlan
+    whole_state_readback = True
+
     def __init__(
         self,
         port: TaskPort,
@@ -35,12 +38,22 @@ class EffortService:
         operation: Literal[EffortOperation.ADD, EffortOperation.EDIT_OWN] = EffortOperation.ADD,
     ) -> None:
         self.port, self.store, self.efforts, self.operation = port, store, efforts, operation
-        self.mutation = MutationWorkflow[EffortPlan, EffortPrecondition](
-            operation, store, port.actor, self.snapshot, self.send, self.matches, EffortPlan
-        )
+        self.pipeline = OperationPipeline(store)
 
     async def actor(self) -> str:
         return await self.port.actor()
+
+    async def precondition(self, plan: EffortPlan) -> None:
+        if await self.snapshot(plan.target_id) != plan.before:
+            raise CommandError(
+                OperationError.PRECONDITION_FAILED, "Target changed after planning"
+            )
+
+    async def prepare(self, plan: EffortPlan, record: JournalRecord) -> None:
+        return None
+
+    async def readback(self, plan: EffortPlan, record: JournalRecord) -> JsonObject | None:
+        return {} if await self.matches(plan) else None
 
     async def records(
         self, task_id: int, account: str | None = None, work_date: date | None = None
@@ -106,9 +119,9 @@ class EffortService:
             effort_id=effort_id,
             effects=EffortEffects(),
         )
-        return self.mutation.freeze(plan)
+        return self.pipeline.freeze(plan)
 
-    async def send(self, plan: EffortPlan) -> None:
+    async def send(self, plan: EffortPlan, record: JournalRecord) -> None:
         if plan.effort_id is None:
             await self.efforts.add(plan.target_id, plan.payload)
         else:
@@ -165,10 +178,11 @@ class EffortService:
         )
 
     async def apply(self, plan: JsonObject) -> JournalRecord:
-        return await self.mutation.apply(EffortPlan.model_validate(plan), serialized=plan)
+        outcome = await self.pipeline.apply(self, EffortPlan.model_validate(plan), plan)
+        return outcome.record
 
     async def verify(self, record: JournalRecord) -> JournalRecord:
-        return await self.mutation.verify(record)
+        return (await self.pipeline.verify(self, record)).record
 
     async def resume(self, record: JournalRecord) -> JournalRecord:
-        return await self.mutation.resume(record)
+        return (await self.pipeline.resume(self, record)).record

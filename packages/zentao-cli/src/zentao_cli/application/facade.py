@@ -7,7 +7,8 @@ from typing import TYPE_CHECKING
 
 from zentao_cli.adapters.gateway import ZentaoGateway
 from zentao_cli.domain import AuthenticationState, BackendCapabilities, IdentitySummary, ProbeResult
-from zentao_cli.modules.bugs.service import BugService
+from zentao_cli.modules.bugs.operations import BugOperations
+from zentao_cli.modules.bugs.service import BugQueryService
 from zentao_cli.modules.catalog.service import CatalogService
 from zentao_cli.modules.efforts.service import EffortService
 from zentao_cli.modules.tasks.service import TaskService
@@ -21,7 +22,8 @@ if TYPE_CHECKING:
 @dataclass
 class ZentaoApplication:
     connection: ZentaoGateway
-    bugs: BugService
+    bugs: BugQueryService
+    bug_ops: BugOperations
     catalog: CatalogService
     files: FileService
     raw: RawService

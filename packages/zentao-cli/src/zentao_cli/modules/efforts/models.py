@@ -8,7 +8,7 @@ from pydantic import Field
 
 from zentao_cli.domain.access import DomainModel
 from zentao_cli.modules.tasks.models import TaskPrecondition
-from zentao_cli.platform.operations.workflow import MutationPlan
+from zentao_cli.platform.operations.workflow import TargetedPlan
 
 from .enums import EffortOperation
 
@@ -47,7 +47,7 @@ class EffortEffects(DomainModel):
     assignment: str = "Finish assigns opener; start assigns current account"
 
 
-class EffortPlan(MutationPlan[EffortPrecondition]):
+class EffortPlan(TargetedPlan[EffortPrecondition]):
     schema_version: Literal["zentao-cli.effort-plan/v1"] = "zentao-cli.effort-plan/v1"
     operation: Literal[EffortOperation.ADD, EffortOperation.EDIT_OWN]
     payload: EffortInput

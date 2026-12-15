@@ -15,10 +15,10 @@ from zentao_cli.modules.bugs.mutation_models import (
     BugAssignmentPrecondition,
 )
 from zentao_cli.modules.bugs.permissions import permission_denied
-from zentao_cli.modules.bugs.ports import BugPort
+from zentao_cli.modules.bugs.ports import BugWritePort
 from zentao_cli.platform.operations.models import JournalRecord, OperationError
 from zentao_cli.platform.operations.store import OperationStore
-from zentao_cli.platform.operations.workflow import MutationWorkflow
+from zentao_cli.platform.operations.workflow import OperationPipeline
 
 
 def build_assignment_precondition(detail: BugDetail) -> BugAssignmentPrecondition:
@@ -35,21 +35,13 @@ def build_assignment_precondition(detail: BugDetail) -> BugAssignmentPreconditio
 
 class BugAssignmentService:
     operation = BugOperation.ASSIGN
+    plan_type = BugAssignmentPlan
+    whole_state_readback = True
 
-    def __init__(self, port: BugPort, store: OperationStore) -> None:
+    def __init__(self, port: BugWritePort, store: OperationStore) -> None:
         self.port = port
         self.store = store
-        self.mutation = MutationWorkflow[
-            BugAssignmentPlan, BugAssignmentPrecondition
-        ](
-            self.operation,
-            store,
-            self._actor,
-            self.snapshot,
-            self.send,
-            self.matches,
-            BugAssignmentPlan,
-        )
+        self.pipeline = OperationPipeline(store)
 
     def _supported(self) -> None:
         if self.port.backend_name != BackendName.LEGACY:
@@ -59,7 +51,7 @@ class BugAssignmentService:
                 details={"backend": self.port.backend_name, "capability": self.operation},
             )
 
-    async def _actor(self) -> str:
+    async def actor(self) -> str:
         actor = (await self.port.me()).account
         if not actor:
             raise CommandError(OperationError.IDENTITY_UNVERIFIED, "无法确认操作账号")
@@ -90,36 +82,48 @@ class BugAssignmentService:
         plan = BugAssignmentPlan(
             operation_id=uuid4(),
             scope=self.store.scope,
-            actor=await self._actor(),
+            actor=await self.actor(),
             target_id=bug_id,
             before=before,
             payload=target,
         )
-        return self.mutation.freeze(plan)
+        return self.pipeline.freeze(plan)
 
-    async def send(self, plan: BugAssignmentPlan) -> None:
+    async def precondition(self, plan: BugAssignmentPlan) -> None:
+        if await self.snapshot(plan.target_id) != plan.before:
+            raise CommandError(
+                OperationError.PRECONDITION_FAILED, "Target changed after planning"
+            )
+
+    async def prepare(self, plan: BugAssignmentPlan, record: JournalRecord) -> None:
+        return None
+
+    async def send(self, plan: BugAssignmentPlan, record: JournalRecord) -> None:
         await self.port.assign_bug(plan.target_id, plan.payload.assigned_to)
 
-    async def matches(self, plan: BugAssignmentPlan) -> bool:
+    async def readback(
+        self, plan: BugAssignmentPlan, record: JournalRecord
+    ) -> JsonObject | None:
         current = await self.snapshot(plan.target_id)
-        return (
+        matched = (
             current.bug_id == plan.before.bug_id
             and current.assigned_to == plan.payload.assigned_to
             and current.unchanged_fields == plan.before.unchanged_fields
         )
+        return {} if matched else None
 
     async def apply(self, plan: JsonObject) -> JournalRecord:
         self._supported()
-        typed = BugAssignmentPlan.model_validate(plan)
-        return await self.mutation.apply(typed, serialized=plan)
+        outcome = await self.pipeline.apply(self, BugAssignmentPlan.model_validate(plan), plan)
+        return outcome.record
 
     async def verify(self, record: JournalRecord) -> JournalRecord:
         self._supported()
-        return await self.mutation.verify(record)
+        return (await self.pipeline.verify(self, record)).record
 
     async def resume(self, record: JournalRecord) -> JournalRecord:
         self._supported()
-        return await self.mutation.resume(record)
+        return (await self.pipeline.resume(self, record)).record
 
 
 __all__ = ["BugAssignmentService"]

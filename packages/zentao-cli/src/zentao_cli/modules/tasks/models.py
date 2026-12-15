@@ -7,7 +7,7 @@ from pydantic import Field
 
 from zentao_cli.domain.access import DomainModel
 from zentao_cli.domain.capabilities import Permission
-from zentao_cli.platform.operations.workflow import MutationPlan
+from zentao_cli.platform.operations.workflow import TargetedPlan
 
 from .enums import TaskOperation, TaskStatus
 
@@ -68,7 +68,7 @@ class TaskEffects(DomainModel):
     remaining: str = "Waiting + zero consumed + unchanged remaining uses estimate"
 
 
-class TaskPlan(MutationPlan[TaskPrecondition]):
+class TaskPlan(TargetedPlan[TaskPrecondition]):
     schema_version: Literal["zentao-cli.task-plan/v1"] = "zentao-cli.task-plan/v1"
     operation: Literal[TaskOperation.EDIT] = TaskOperation.EDIT
     payload: TaskEdit

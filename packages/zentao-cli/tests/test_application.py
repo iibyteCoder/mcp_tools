@@ -8,8 +8,9 @@ import pytest
 from zentao_cli.application import ZentaoApplication
 from zentao_cli.domain import BackendCapabilities, CommandError
 from zentao_cli.modules.bugs.adapters.detail import build_bug_detail
+from zentao_cli.modules.bugs.resolution import ResolutionWorkflow
 from zentao_cli.modules.bugs.resolution_models import Resolution, ResolveIntent, ResolveMode
-from zentao_cli.modules.bugs.service import BugService
+from zentao_cli.modules.bugs.service import BugQueryService
 
 
 def _detail(
@@ -114,10 +115,10 @@ def _intent(mode: ResolveMode, *, confirm: int | None = None) -> ResolveIntent:
 @pytest.mark.asyncio
 async def test_inspect_and_plan_never_write() -> None:
     gateway = FakeGateway([_detail(), _detail()])
-    application = BugService(gateway)
+    application = ResolutionWorkflow(gateway)
 
-    inspected = await application.resolve(ResolveIntent(bug_id=70455, mode=ResolveMode.INSPECT))
-    planned = await application.resolve(_intent(ResolveMode.PLAN))
+    inspected = await application.execute(ResolveIntent(bug_id=70455, mode=ResolveMode.INSPECT))
+    planned = await application.execute(_intent(ResolveMode.PLAN))
 
     assert inspected["status"] == "active"
     assert inspected["allowed_builds"] == [
@@ -148,7 +149,7 @@ async def test_identity_is_a_strict_whitelist_projection() -> None:
     }
 
     identity = await ZentaoApplication(
-        gateway, BugService(gateway), None, None, None, None, None, None, None, None
+        gateway, BugQueryService(gateway), None, None, None, None, None, None, None, None, None
     ).identity()
 
     assert identity.model_dump(mode="json") == {
@@ -161,9 +162,9 @@ async def test_identity_is_a_strict_whitelist_projection() -> None:
 @pytest.mark.asyncio
 async def test_plan_resolves_build_display_name_and_exposes_canonical_reference() -> None:
     gateway = FakeGateway([_detail()])
-    application = BugService(gateway)
+    application = ResolutionWorkflow(gateway)
 
-    planned = await application.resolve(
+    planned = await application.execute(
         ResolveIntent(
             bug_id=70455,
             mode=ResolveMode.PLAN,
@@ -186,9 +187,9 @@ async def test_plan_resolves_build_display_name_and_exposes_canonical_reference(
 @pytest.mark.asyncio
 async def test_apply_posts_whitelist_plan_and_requires_verified_history() -> None:
     gateway = FakeGateway([_detail(), _detail(status="resolved", resolution="fixed")])
-    application = BugService(gateway)
+    application = ResolutionWorkflow(gateway)
 
-    result = await application.resolve(_intent(ResolveMode.APPLY, confirm=70455))
+    result = await application.execute(_intent(ResolveMode.APPLY, confirm=70455))
 
     assert result["verified"] is True
     assert result["idempotent"] is False
@@ -217,10 +218,10 @@ async def test_apply_rejects_mojibake_comment_during_readback() -> None:
             ),
         ]
     )
-    application = BugService(gateway)
+    application = ResolutionWorkflow(gateway)
 
     with pytest.raises(CommandError) as raised:
-        await application.resolve(_intent(ResolveMode.APPLY, confirm=70455))
+        await application.execute(_intent(ResolveMode.APPLY, confirm=70455))
 
     assert raised.value.code == "WRITE_VERIFICATION_FAILED"
     assert gateway.writes[0][1]["comment"] == "修复完成"
@@ -231,7 +232,7 @@ async def test_apply_does_not_accept_an_old_resolution_action_as_new_evidence() 
     before = _detail().model_copy(update={"actions": after.actions})
     gateway = FakeGateway([before, after])
     with pytest.raises(CommandError) as raised:
-        await BugService(gateway).resolve(_intent(ResolveMode.APPLY, confirm=70455))
+        await ResolutionWorkflow(gateway).execute(_intent(ResolveMode.APPLY, confirm=70455))
     assert raised.value.code == "WRITE_VERIFICATION_FAILED"
     assert len(gateway.writes) == 1
 
@@ -239,9 +240,9 @@ async def test_apply_does_not_accept_an_old_resolution_action_as_new_evidence() 
 @pytest.mark.asyncio
 async def test_apply_timeout_reads_before_deciding_and_never_reposts() -> None:
     gateway = FakeGateway([_detail(), _detail(status="resolved", resolution="fixed")], timeout=True)
-    application = BugService(gateway)
+    application = ResolutionWorkflow(gateway)
 
-    result = await application.resolve(_intent(ResolveMode.APPLY, confirm=70455))
+    result = await application.execute(_intent(ResolveMode.APPLY, confirm=70455))
 
     assert result["verified"] is True
     assert result["recovered_after_transport_error"] is True
@@ -251,10 +252,10 @@ async def test_apply_timeout_reads_before_deciding_and_never_reposts() -> None:
 @pytest.mark.asyncio
 async def test_apply_rejects_status_conflict_before_write() -> None:
     gateway = FakeGateway([_detail(status="closed")])
-    application = BugService(gateway)
+    application = ResolutionWorkflow(gateway)
 
     with pytest.raises(CommandError) as raised:
-        await application.resolve(_intent(ResolveMode.APPLY, confirm=70455))
+        await application.execute(_intent(ResolveMode.APPLY, confirm=70455))
 
     assert raised.value.code == "STATUS_CONFLICT"
     assert gateway.writes == []
@@ -263,10 +264,10 @@ async def test_apply_rejects_status_conflict_before_write() -> None:
 @pytest.mark.asyncio
 async def test_idempotent_resolution_still_requires_resolved_history() -> None:
     gateway = FakeGateway([_detail(status="resolved", resolution="fixed", resolved_history=False)])
-    application = BugService(gateway)
+    application = ResolutionWorkflow(gateway)
 
     with pytest.raises(CommandError) as raised:
-        await application.resolve(_intent(ResolveMode.APPLY, confirm=70455))
+        await application.execute(_intent(ResolveMode.APPLY, confirm=70455))
 
     assert raised.value.code == "WRITE_VERIFICATION_FAILED"
     assert gateway.writes == []
@@ -278,10 +279,10 @@ async def test_apply_readback_failure_is_never_reported_as_retryable(
     post_timeout: bool,
 ) -> None:
     gateway = FakeGateway([_detail()], timeout=post_timeout, readback_error=True)
-    application = BugService(gateway)
+    application = ResolutionWorkflow(gateway)
 
     with pytest.raises(CommandError) as raised:
-        await application.resolve(_intent(ResolveMode.APPLY, confirm=70455))
+        await application.execute(_intent(ResolveMode.APPLY, confirm=70455))
 
     assert raised.value.code == "WRITE_OUTCOME_UNKNOWN"
     assert raised.value.retryable is False

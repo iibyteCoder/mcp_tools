@@ -21,13 +21,12 @@ from zentao_cli.application.diagnostics import (
     DiagnosticTimings,
 )
 from zentao_cli.application.facade import ZentaoApplication
+from zentao_cli.bootstrap.bugs import create_bug_services
 from zentao_cli.bootstrap.work import create_work_services
 from zentao_cli.domain import AuthenticationError, Profile
 from zentao_cli.domain.access import IdentitySummary
 from zentao_cli.domain.capabilities import BackendCapabilities
 from zentao_cli.modules.bugs.adapters import BugGateway
-from zentao_cli.modules.bugs.operations import register_bug_operations
-from zentao_cli.modules.bugs.service import BugService
 from zentao_cli.modules.catalog.adapters import CatalogGateway
 from zentao_cli.modules.catalog.service import CatalogService
 from zentao_cli.platform.digests import content_digest
@@ -62,15 +61,16 @@ class ApplicationRuntime:
             }
         )
         store = OperationStore(Path(user_data_dir("zentao-cli")) / "operations", scope)
-        bugs = BugService(BugGateway(self._client), store)
+        bugs = create_bug_services(BugGateway(self._client), store)
         registry = OperationRegistry()
-        register_bug_operations(bugs, store, registry)
+        bugs.register_operations(registry)
         catalog = CatalogService(CatalogGateway(self._client))
         work = create_work_services(self._client, store, catalog=catalog)
         work.register_operations(registry)
         self.application = ZentaoApplication(
             connection=self._client,
-            bugs=bugs,
+            bugs=bugs.query,
+            bug_ops=bugs.operations,
             catalog=catalog,
             files=FileService(self._client),
             raw=RawService(self._client),

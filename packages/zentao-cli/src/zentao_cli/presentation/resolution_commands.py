@@ -64,8 +64,8 @@ def register_resolution(bugs_group: click.Group) -> None:
 
         async def run(app: ZentaoApplication) -> OperationResult:
             if inspect_mode:
-                return await app.bugs.resolve(intent)
-            plan = await app.bugs.plan_resolution(intent)
+                return await app.bug_ops.resolution.inspect(intent.bug_id)
+            plan = await app.bug_ops.resolution.plan(intent)
             if plan_out:
                 write_json_atomic(plan_out, plan)
             if execute_mode:

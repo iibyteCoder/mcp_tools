@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from typing import Literal
-from uuid import UUID
 
 from pydantic import Field, JsonValue, model_validator
 
@@ -14,7 +13,7 @@ from zentao_cli.modules.bugs.constants import (
     MAX_EVIDENCE_FILES,
 )
 from zentao_cli.modules.bugs.enums import BugOperation
-from zentao_cli.platform.operations.workflow import MutationPlan
+from zentao_cli.platform.operations.workflow import OperationPlan, TargetedPlan
 
 
 class EvidenceFile(DomainModel):
@@ -25,14 +24,11 @@ class EvidenceFile(DomainModel):
     extension: Literal["png"] = EVIDENCE_EXTENSION
 
 
-class CommentPlan(DomainModel):
+class CommentPlan(OperationPlan):
     schema_version: Literal["zentao-cli.comment-plan/v1"] = "zentao-cli.comment-plan/v1"
     operation: Literal[BugOperation.COMMENT, BugOperation.COMMENT_EDIT] = BugOperation.COMMENT
-    operation_id: UUID
-    scope: str
     bug_id: int = Field(gt=0)
     body: str = Field(min_length=1)
-    actor: str
     evidence: tuple[EvidenceFile, ...] = Field(default=(), max_length=MAX_EVIDENCE_FILES)
     before_fields: dict[str, JsonValue]
     before_action_ids: tuple[int, ...]
@@ -70,7 +66,7 @@ class BugAssignmentPrecondition(DomainModel):
     unchanged_fields: dict[str, JsonValue]
 
 
-class BugAssignmentPlan(MutationPlan[BugAssignmentPrecondition]):
+class BugAssignmentPlan(TargetedPlan[BugAssignmentPrecondition]):
     schema_version: Literal["zentao-cli.bug-assign-plan/v1"] = (
         "zentao-cli.bug-assign-plan/v1"
     )

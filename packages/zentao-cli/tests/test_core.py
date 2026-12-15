@@ -29,7 +29,7 @@ from zentao_cli.modules.bugs.adapters.content import file_references, html_to_ma
 from zentao_cli.modules.bugs.adapters.detail import build_bug_detail
 from zentao_cli.modules.bugs.evidence import export_bug, export_bugs
 from zentao_cli.modules.bugs.models import BugQuery, BugScope, BugStatus
-from zentao_cli.modules.bugs.service import BugService
+from zentao_cli.modules.bugs.service import BugQueryService
 from zentao_cli.modules.catalog.adapters import CatalogGateway
 from zentao_cli.modules.catalog.builds import BuildQuery
 from zentao_cli.platform.services import RawService
@@ -577,7 +577,8 @@ def test_cli_show_supports_full_and_raw_views_in_response_envelope(
             await self.client.connect()
             return ZentaoApplication(
                 self.client,
-                BugService(BugGateway(self.client)),
+                BugQueryService(BugGateway(self.client)),
+                None,
                 None,
                 None,
                 None,

@@ -96,6 +96,19 @@ def test_raw_get_defaults_to_summary_and_writes_full_utf8_atomically(tmp_path, m
                     plan_resolution=getattr(application, "resolve", None),
                     iter=getattr(application, "iter_bugs", None),
                 ),
+                bug_ops=SimpleNamespace(
+                    assignment=SimpleNamespace(
+                        plan=getattr(application, "plan_assignment", None)
+                    ),
+                    resolution=SimpleNamespace(
+                        inspect=getattr(application, "resolve", None),
+                        plan=getattr(application, "resolve", None),
+                    ),
+                    comment=SimpleNamespace(
+                        inspect=getattr(application, "comment_inspect", None),
+                        plan_document=getattr(application, "comment_plan", None),
+                    ),
+                ),
             )
 
         async def __aexit__(self, *args) -> None:
@@ -220,6 +233,19 @@ def test_builds_list_requires_one_scope_and_returns_stable_catalog(monkeypatch) 
                     plan_resolution=getattr(application, "resolve", None),
                     iter=getattr(application, "iter_bugs", None),
                 ),
+                bug_ops=SimpleNamespace(
+                    assignment=SimpleNamespace(
+                        plan=getattr(application, "plan_assignment", None)
+                    ),
+                    resolution=SimpleNamespace(
+                        inspect=getattr(application, "resolve", None),
+                        plan=getattr(application, "resolve", None),
+                    ),
+                    comment=SimpleNamespace(
+                        inspect=getattr(application, "comment_inspect", None),
+                        plan_document=getattr(application, "comment_plan", None),
+                    ),
+                ),
             )
 
         async def __aexit__(self, *args) -> None:
@@ -285,6 +311,19 @@ def test_structured_application_failure_always_has_nonzero_exit_code(monkeypatch
                     resolve=getattr(application, "resolve", None),
                     plan_resolution=getattr(application, "resolve", None),
                     iter=getattr(application, "iter_bugs", None),
+                ),
+                bug_ops=SimpleNamespace(
+                    assignment=SimpleNamespace(
+                        plan=getattr(application, "plan_assignment", None)
+                    ),
+                    resolution=SimpleNamespace(
+                        inspect=getattr(application, "resolve", None),
+                        plan=getattr(application, "resolve", None),
+                    ),
+                    comment=SimpleNamespace(
+                        inspect=getattr(application, "comment_inspect", None),
+                        plan_document=getattr(application, "comment_plan", None),
+                    ),
                 ),
             )
 
@@ -380,6 +419,19 @@ def test_jsonl_file_contains_item_and_summary_and_stdout_response(tmp_path, monk
                     resolve=getattr(application, "resolve", None),
                     plan_resolution=getattr(application, "resolve", None),
                     iter=getattr(application, "iter_bugs", None),
+                ),
+                bug_ops=SimpleNamespace(
+                    assignment=SimpleNamespace(
+                        plan=getattr(application, "plan_assignment", None)
+                    ),
+                    resolution=SimpleNamespace(
+                        inspect=getattr(application, "resolve", None),
+                        plan=getattr(application, "resolve", None),
+                    ),
+                    comment=SimpleNamespace(
+                        inspect=getattr(application, "comment_inspect", None),
+                        plan_document=getattr(application, "comment_plan", None),
+                    ),
                 ),
             )
 

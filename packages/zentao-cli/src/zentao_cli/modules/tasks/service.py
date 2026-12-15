@@ -6,9 +6,9 @@ from uuid import uuid4
 from zentao_cli.domain import CommandError
 from zentao_cli.domain.json import JsonObject
 from zentao_cli.modules.catalog.service import CatalogService
-from zentao_cli.platform.operations.models import JournalRecord
+from zentao_cli.platform.operations.models import JournalRecord, OperationError
 from zentao_cli.platform.operations.store import OperationStore
-from zentao_cli.platform.operations.workflow import MutationWorkflow
+from zentao_cli.platform.operations.workflow import OperationPipeline
 
 from .enums import TaskError, TaskOperation, TaskStatus
 from .limits import DEFAULT_TASK_LIMIT, MAX_TASKS_PER_PROJECT
@@ -27,14 +27,29 @@ from .ports import TaskPort
 
 class TaskService:
     operation = TaskOperation.EDIT
+    plan_type = TaskPlan
+    whole_state_readback = True
 
     def __init__(
         self, port: TaskPort, store: OperationStore, catalog: CatalogService | None = None
     ) -> None:
         self.port, self.store, self.catalog = port, store, catalog
-        self.mutation = MutationWorkflow[TaskPlan, TaskPrecondition](
-            self.operation, store, port.actor, self.snapshot, self.send, self.matches, TaskPlan
-        )
+        self.pipeline = OperationPipeline(store)
+
+    async def actor(self) -> str:
+        return await self.port.actor()
+
+    async def precondition(self, plan: TaskPlan) -> None:
+        if await self.snapshot(plan.target_id) != plan.before:
+            raise CommandError(
+                OperationError.PRECONDITION_FAILED, "Target changed after planning"
+            )
+
+    async def prepare(self, plan: TaskPlan, record: JournalRecord) -> None:
+        return None
+
+    async def readback(self, plan: TaskPlan, record: JournalRecord) -> JsonObject | None:
+        return {} if await self.matches(plan) else None
 
     async def project_ids(self) -> list[int]:
         if self.catalog is None:
@@ -97,7 +112,7 @@ class TaskService:
                 expected_status=effective_status, expected_remaining=effective_remaining
             ),
         )
-        return self.mutation.freeze(plan)
+        return self.pipeline.freeze(plan)
 
     async def matches(self, plan: TaskPlan) -> bool:
         old = plan.before.task
@@ -125,11 +140,12 @@ class TaskService:
             and current.opened_by == old.opened_by
         )
 
-    async def send(self, plan: TaskPlan) -> None:
+    async def send(self, plan: TaskPlan, record: JournalRecord) -> None:
         await self.port.edit(plan.target_id, plan.before, plan.payload)
 
     async def apply(self, plan: JsonObject) -> JournalRecord:
-        return await self.mutation.apply(TaskPlan.model_validate(plan), serialized=plan)
+        outcome = await self.pipeline.apply(self, TaskPlan.model_validate(plan), plan)
+        return outcome.record
 
     @staticmethod
     def _expected_state(task: Task, edit: TaskEdit) -> tuple[TaskStatus, Decimal]:
@@ -144,7 +160,7 @@ class TaskService:
         return status, remaining
 
     async def verify(self, record: JournalRecord) -> JournalRecord:
-        return await self.mutation.verify(record)
+        return (await self.pipeline.verify(self, record)).record
 
     async def resume(self, record: JournalRecord) -> JournalRecord:
-        return await self.mutation.resume(record)
+        return (await self.pipeline.resume(self, record)).record
