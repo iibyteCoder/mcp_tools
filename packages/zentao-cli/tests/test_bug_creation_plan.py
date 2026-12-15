@@ -126,7 +126,7 @@ async def test_plan_writes_nothing_and_freezes_server_defaults(tmp_path) -> None
     assert plan.payload.steps.startswith("<p>[步骤]</p>")
     assert plan.precondition.product_id == PRODUCT_ID
     assert plan.precondition.before_max_bug_id == 0
-    assert plan.precondition.similar_bugs == ()
+    assert plan.precondition.existing_bugs == ()
     assert plan.precondition.opened_build_source == "form-options"
     assert plan.actor == ACCOUNT
     record = flow.store.read(str(plan.operation_id))
@@ -135,7 +135,7 @@ async def test_plan_writes_nothing_and_freezes_server_defaults(tmp_path) -> None
 
 
 @pytest.mark.asyncio
-async def test_plan_records_similar_bugs_and_scan_boundary(tmp_path) -> None:
+async def test_plan_records_existing_bugs_and_scan_boundary(tmp_path) -> None:
     recent = (
         BugSummary(id=9003, title=TITLE, status="active", opened_by=ACCOUNT),
         BugSummary(id=9002, title="其他问题", status="active"),
@@ -144,7 +144,7 @@ async def test_plan_records_similar_bugs_and_scan_boundary(tmp_path) -> None:
     plan = await service(tmp_path, Gateway(recent=recent)).plan(draft())
 
     assert plan.precondition.before_max_bug_id == 9003
-    assert [bug.id for bug in plan.precondition.similar_bugs] == [9003, 8990]
+    assert [bug.id for bug in plan.precondition.existing_bugs] == [9003, 8990]
 
 
 @pytest.mark.asyncio

@@ -120,7 +120,7 @@ class BugCreatePrecondition(DomainModel):
     project_id: int | None = None
     module_id: int = Field(default=0, ge=0)
     before_max_bug_id: int = Field(default=0, ge=0)
-    similar_bugs: tuple[ExistingBug, ...] = ()
+    existing_bugs: tuple[ExistingBug, ...] = ()
     assignee_evidence: AssigneeEvidence = AssigneeEvidence.UNAVAILABLE
     # Frozen at plan time so a later apply can never upload different bytes.
     evidence: tuple[EvidenceFile, ...] = Field(
@@ -157,6 +157,7 @@ class BugCreateResult(DomainModel):
     outcome: BugCreateOutcome
     bug_id: int | None = None
     adopted: bool = False
+    existing: bool = False
     matched: tuple[str, ...] = ()
     mismatched: tuple[BugCreateFieldMismatch, ...] = ()
     opened_action_id: int | None = None

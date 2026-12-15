@@ -153,10 +153,10 @@ def render_create(data: Any) -> None:
         )
         click.echo(f"Title: {payload.get('title', '')}")
         if isinstance(precondition, dict):
-            similar = precondition.get("similar_bugs", [])
+            similar = precondition.get("existing_bugs", [])
             click.echo(
                 f"Precondition: before_max_bug_id={precondition.get('before_max_bug_id')}"
-                f" similar_bugs={len(similar) if isinstance(similar, list) else 0}"
+                f" existing_bugs={len(similar) if isinstance(similar, list) else 0}"
                 f" opened_build_source={precondition.get('opened_build_source')}"
                 f" assignee_evidence={precondition.get('assignee_evidence')}"
             )

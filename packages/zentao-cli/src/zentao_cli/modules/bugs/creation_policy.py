@@ -289,6 +289,37 @@ def existing_summary(summary: BugSummary) -> ExistingBug:
     )
 
 
+def normalize_title(title: str) -> str:
+    """Compare titles the way people read them: whitespace-insensitive."""
+
+    return " ".join(title.split())
+
+
+def existing_title_matches(
+    bugs: Sequence[BugSummary], title: str
+) -> tuple[ExistingBug, ...]:
+    """Same-title Bugs already on the product list, newest first as scanned."""
+
+    wanted = normalize_title(title)
+    return tuple(
+        existing_summary(bug)
+        for bug in bugs
+        if normalize_title(bug.title) == wanted
+    )
+
+
+def duplicate_result(existing: ExistingBug) -> BugCreateResult:
+    """Idempotent repeat: report the already existing Bug, never write again."""
+
+    return BugCreateResult(
+        outcome=BugCreateOutcome.DUPLICATE_EXISTING,
+        bug_id=existing.id,
+        matched=("title",),
+        existing=True,
+        status=existing.status,
+    )
+
+
 def created_bug_id(payload: Mapping[str, Any]) -> int | None:
     """Extract the created Bug id from a success payload; `None` means unknown."""
 
@@ -341,10 +372,11 @@ def adoption_candidates(
 ) -> tuple[ExistingBug, ...]:
     """A timed-out write may only be adopted when exactly one Bug matches."""
 
+    wanted = normalize_title(plan.payload.title)
     return tuple(
         bug
         for bug in bugs
-        if bug.title == plan.payload.title
+        if normalize_title(bug.title) == wanted
         and bug.opened_by == actor
         and bug.id > plan.precondition.before_max_bug_id
     )

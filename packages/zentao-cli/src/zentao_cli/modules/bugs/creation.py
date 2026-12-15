@@ -12,7 +12,12 @@ from pathlib import Path
 from typing import Any, Protocol, cast
 from uuid import uuid4
 
-from zentao_cli.domain import ApiError, BackendName, CommandError
+from zentao_cli.domain import (
+    ApiError,
+    AuthenticationError,
+    BackendName,
+    CommandError,
+)
 from zentao_cli.domain.json import JsonObject, parse_json_object
 from zentao_cli.modules.bugs.constants import (
     DEFAULT_BUG_TYPE,
@@ -28,17 +33,20 @@ from zentao_cli.modules.bugs.creation_models import (
     BugCreateDraft,
     BugCreatePlan,
     BugCreatePrecondition,
-    BugCreateResult,
     BugCreationOptions,
     BugFormDefaults,
+    ExistingBug,
 )
 from zentao_cli.modules.bugs.creation_policy import (
     adoption_candidates,
     build_payload,
     capped,
     created_bug_id,
+    duplicate_result,
     existing_summary,
+    existing_title_matches,
     normalize_draft,
+    normalize_title,
     opened_build_source,
     preferred,
     preferred_priority,
@@ -50,7 +58,6 @@ from zentao_cli.modules.bugs.creation_policy import (
 from zentao_cli.modules.bugs.enums import (
     AssigneeEvidence,
     BugCreateError,
-    BugCreateOutcome,
     BugFormError,
     BugOperation,
 )
@@ -68,6 +75,7 @@ from zentao_cli.platform.operations.models import JournalRecord, OperationError
 from zentao_cli.platform.operations.store import OperationStore
 from zentao_cli.platform.operations.uploads import UploadStepRunner
 from zentao_cli.platform.operations.workflow import OperationPipeline
+from zentao_cli.security import sanitize_text
 
 _ASSIGNEES_FIELD = "assignees"
 
@@ -163,6 +171,8 @@ class BugCreateService:
         self.pipeline = OperationPipeline(store)
         self.uploads = UploadStepRunner(store)
         self._album_uid: str | None = None
+        # Precondition result for the current apply: a same-title Bug stops the write.
+        self._duplicate: ExistingBug | None = None
 
     def _supported(self) -> None:
         if self.port.backend_name != BackendName.LEGACY:
@@ -194,7 +204,9 @@ class BugCreateService:
         validate_against_options(
             resolved, options, assignees, evidence, page_builds=page_builds
         )
-        recent = await self._recent(resolved.product_id)
+        recent = await self._recent_checked(
+            resolved.product_id, title=resolved.title, operation_id=None
+        )
         plan = BugCreatePlan(
             operation_id=uuid4(),
             scope=self.store.scope,
@@ -205,11 +217,7 @@ class BugCreateService:
                 project_id=resolved.project_id,
                 module_id=resolved.module_id,
                 before_max_bug_id=max((bug.id for bug in recent), default=0),
-                similar_bugs=tuple(
-                    existing_summary(bug)
-                    for bug in recent
-                    if bug.title == resolved.title
-                ),
+                existing_bugs=existing_title_matches(recent, resolved.title),
                 assignee_evidence=evidence,
                 opened_build_source=opened_build_source(
                     page_builds, [item.value for item in options.versions]
@@ -227,22 +235,58 @@ class BugCreateService:
         return parse_json_object(plan.model_dump(mode="json"))
 
     async def precondition(self, plan: BugCreatePlan) -> None:
-        recent = await self._recent(int(plan.payload.product))
-        fresh = [
-            bug
-            for bug in recent
-            if bug.title == plan.payload.title
-            and bug.id > plan.precondition.before_max_bug_id
-        ]
-        if fresh:
-            raise CommandError(
-                OperationError.PLAN_STALE,
-                "同标题的 Bug 在计划生成后新增，请重新生成计划",
-                details={"bug_ids": [bug.id for bug in fresh]},
-            )
+        """Client-side idempotency: the idempotency gate this server cannot give us.
+
+        The instance's own duplicate protection is not trustworthy (two identical
+        `qa bug create --execute` runs produced two Bugs), so a same-title Bug must
+        stop the write here. An unreadable product list also stops it, because an
+        unverifiable duplicate is exactly the case that must not create.
+        """
+
+        self._duplicate = None
+        matches = existing_title_matches(
+            await self._recent_checked(int(plan.payload.product), title=plan.payload.title),
+            plan.payload.title,
+        )
+        if matches:
+            self._duplicate = matches[0]
+
+    async def _recent_checked(
+        self,
+        product_id: int,
+        *,
+        title: str,
+        operation_id: str | None = None,
+    ) -> tuple[BugSummary, ...]:
+        """Bounded product scan, retried once; never guessed when unreadable."""
+
+        last_error: Exception | None = None
+        for _ in range(2):
+            try:
+                return await self._recent(product_id)
+            except AuthenticationError:
+                raise
+            except Exception as error:  # transport/permission/business error
+                last_error = error
+        raise CommandError(
+            OperationError.PRECONDITION_FAILED,
+            "无法确认同标题 Bug 是否已存在；已停止创建，未发起任何写入",
+            details={
+                "operation_id": operation_id,
+                "title": title,
+                "error_type": type(last_error).__name__,
+                "reason": sanitize_text(str(last_error)),
+                "retried": True,
+                "bug_created": False,
+                "recovery": "plan",
+            },
+        ) from None
 
     async def prepare(self, plan: BugCreatePlan, record: JournalRecord) -> None:
         self._album_uid = None
+        if self._duplicate is not None:
+            # Repeat create: nothing to upload, nothing to send.
+            return
         files = plan.precondition.evidence
         if not files:
             return
@@ -277,6 +321,11 @@ class BugCreateService:
         return await self.port.upload_image(name, content, uid)
 
     async def send(self, plan: BugCreatePlan, record: JournalRecord) -> None:
+        if self._duplicate is not None:
+            # Zero transport writes for an already existing same-title Bug.
+            _journal(record)["existing_bug_id"] = self._duplicate.id
+            self.store.save(record)
+            return
         document = plan.payload.model_dump(mode="json")
         files = plan.precondition.evidence
         if files:
@@ -302,6 +351,8 @@ class BugCreateService:
     async def readback(
         self, plan: BugCreatePlan, record: JournalRecord
     ) -> JsonObject | None:
+        if self._duplicate is not None:
+            return duplicate_result(self._duplicate).model_dump(mode="json")
         uploaded = _uploaded_ids(record)
         recorded = _journal(record).get("created_bug_id")
         if isinstance(recorded, int):
@@ -317,18 +368,11 @@ class BugCreateService:
         if len(candidates) > 1:
             # Several new same-title Bugs: none can be adopted safely.
             return None
-        existing = next(
-            (bug for bug in recent if bug.title == plan.payload.title), None
-        )
-        if existing is None:
+        wanted = normalize_title(plan.payload.title)
+        matches = [bug for bug in recent if normalize_title(bug.title) == wanted]
+        if not matches:
             return None
-        return BugCreateResult(
-            outcome=BugCreateOutcome.DUPLICATE_EXISTING,
-            bug_id=existing.id,
-            matched=("title",),
-            opened_action_id=None,
-            status=existing.status,
-        ).model_dump(mode="json")
+        return duplicate_result(matches[0]).model_dump(mode="json")
 
     async def _result(
         self,

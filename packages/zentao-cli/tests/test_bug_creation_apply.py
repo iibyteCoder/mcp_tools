@@ -203,7 +203,7 @@ async def test_timeout_with_two_candidates_is_unknown_and_never_resends(tmp_path
 
 
 @pytest.mark.asyncio
-async def test_timeout_with_existing_same_title_reports_duplicate(tmp_path) -> None:
+async def test_existing_same_title_before_plan_blocks_write_as_duplicate(tmp_path) -> None:
     existing = (BugSummary(id=8000, title=TITLE, status="closed", opened_by="someone"),)
     gateway = Gateway(recent=existing, timeout=True)
     flow = service(tmp_path, gateway)
@@ -211,14 +211,15 @@ async def test_timeout_with_existing_same_title_reports_duplicate(tmp_path) -> N
 
     result = await flow.apply(plan)
 
-    assert gateway.writes == 1
+    # U6b: the client-side gate never relies on the server's duplicate check.
+    assert gateway.writes == 0
     assert result["outcome"] == "duplicate_existing"
     assert result["bug_id"] == 8000
     assert result["matched"] == ["title"]
 
 
 @pytest.mark.asyncio
-async def test_precondition_rejects_new_same_title_bug_before_writing(tmp_path) -> None:
+async def test_new_same_title_bug_becomes_duplicate_and_never_writes(tmp_path) -> None:
     gateway = Gateway()
     flow = service(tmp_path, gateway)
     plan = await flow.plan_document(draft())
@@ -226,10 +227,12 @@ async def test_precondition_rejects_new_same_title_bug_before_writing(tmp_path) 
     gateway.recent = [
         BugSummary(id=CREATED_ID + 5, title=TITLE, status="active", opened_by=ACCOUNT)
     ]
-    with pytest.raises(CommandError) as error:
-        await flow.apply(plan)
+    result = await flow.apply(plan)
 
-    assert error.value.code == "PLAN_STALE"
+    assert result["outcome"] == "duplicate_existing"
+    assert result["bug_id"] == CREATED_ID + 5
+    assert result["matched"] == ["title"]
+    assert result["existing"] is True
     assert gateway.writes == 0
 
 
@@ -307,5 +310,5 @@ def test_create_plan_out_contains_payload_and_precondition(
     assert payload["command"] == "qa.bug.create"
     document = json.loads(plan_out.read_text(encoding="utf-8"))
     assert document["payload"]["openedBuild"] == ["296"]
-    assert "similar_bugs" in document["precondition"]
+    assert "existing_bugs" in document["precondition"]
     assert gateway.writes == 0
