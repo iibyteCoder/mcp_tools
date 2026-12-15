@@ -20,8 +20,8 @@ from zentao_cli.modules.bugs.creation_models import (
 )
 from zentao_cli.modules.bugs.models import BugSummary
 from zentao_cli.modules.catalog.models import PersonReference
-from zentao_cli.platform.operations.store import OperationStore
 from zentao_cli.platform.operations.models import OperationError
+from zentao_cli.platform.operations.store import OperationStore
 from zentao_cli.presentation.cli import cli
 
 PRODUCT_ID = 62
