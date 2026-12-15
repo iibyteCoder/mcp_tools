@@ -231,13 +231,9 @@ class BugGateway:
             lambda backend: resource_adapter(backend).edit_comment(action_id, body, uid, images)
         )
 
-    async def form_options(
-        self, product_id: int, project_id: int | None
-    ) -> BugFormOptions:
+    async def form_options(self, product_id: int, project_id: int | None) -> BugFormOptions:
         data = await self.connection.read(
-            lambda backend: creation_adapter(backend).form_options(
-                product_id, project_id or 0
-            )
+            lambda backend: creation_adapter(backend).form_options(product_id, project_id or 0)
         )
         return build_form_options(data)
 
@@ -245,9 +241,7 @@ class BugGateway:
         self, product_id: int, project_id: int | None
     ) -> tuple[PersonReference, ...]:
         content = await self.connection.read(
-            lambda backend: creation_adapter(backend).assignables_html(
-                product_id, project_id or 0
-            )
+            lambda backend: creation_adapter(backend).assignables_html(product_id, project_id or 0)
         )
         return build_assignables(content)
 

@@ -20,9 +20,7 @@ def register_creation(bugs_group: click.Group) -> None:
     @click.option("--product-id", required=True, type=click.IntRange(min=1))
     @click.option("--project-id", type=click.IntRange(min=1))
     @click.pass_obj
-    def bug_options(
-        context: AppContext, product_id: int, project_id: int | None
-    ) -> None:
+    def bug_options(context: AppContext, product_id: int, project_id: int | None) -> None:
         """Discover the live Bug creation form options (read-only)."""
 
         async def run(app: ZentaoApplication) -> BugCreationOptions:
@@ -34,9 +32,7 @@ def register_creation(bugs_group: click.Group) -> None:
     @click.option("--product-id", required=True, type=click.IntRange(min=1))
     @click.option("--title", required=True)
     @click.option("--steps")
-    @click.option(
-        "--steps-file", type=click.Path(exists=True, dir_okay=False, path_type=Path)
-    )
+    @click.option("--steps-file", type=click.Path(exists=True, dir_okay=False, path_type=Path))
     @click.option("--type", "bug_type")
     @click.option("--severity", type=click.IntRange(min=1, max=4))
     @click.option("--priority", type=click.IntRange(min=1, max=4))

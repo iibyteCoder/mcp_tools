@@ -62,12 +62,8 @@ class BugAssignmentService:
         detail = await self.port.bug(bug_id)
         if detail.id != bug_id:
             raise CommandError(OperationError.TARGET_MISMATCH, "服务端返回了其他 Bug")
-        assignment_denied = permission_denied(
-            detail.raw.get(BugVendorField.CAN_ASSIGN.value)
-        )
-        edit_denied = permission_denied(
-            detail.raw.get(BugVendorField.CAN_EDIT.value)
-        )
+        assignment_denied = permission_denied(detail.raw.get(BugVendorField.CAN_ASSIGN.value))
+        edit_denied = permission_denied(detail.raw.get(BugVendorField.CAN_EDIT.value))
         if assignment_denied or edit_denied:
             raise CommandError(
                 OperationError.PERMISSION_DENIED,
@@ -91,9 +87,7 @@ class BugAssignmentService:
 
     async def precondition(self, plan: BugAssignmentPlan) -> None:
         if await self.snapshot(plan.target_id) != plan.before:
-            raise CommandError(
-                OperationError.PRECONDITION_FAILED, "Target changed after planning"
-            )
+            raise CommandError(OperationError.PRECONDITION_FAILED, "Target changed after planning")
 
     async def prepare(self, plan: BugAssignmentPlan, record: JournalRecord) -> None:
         return None
@@ -101,9 +95,7 @@ class BugAssignmentService:
     async def send(self, plan: BugAssignmentPlan, record: JournalRecord) -> None:
         await self.port.assign_bug(plan.target_id, plan.payload.assigned_to)
 
-    async def readback(
-        self, plan: BugAssignmentPlan, record: JournalRecord
-    ) -> JsonObject | None:
+    async def readback(self, plan: BugAssignmentPlan, record: JournalRecord) -> JsonObject | None:
         current = await self.snapshot(plan.target_id)
         matched = (
             current.bug_id == plan.before.bug_id

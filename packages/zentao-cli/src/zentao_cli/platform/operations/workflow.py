@@ -174,10 +174,7 @@ class OperationPipeline:
         try:
             return await self.coordinator.execute(write=write, verify=read, record=record)
         except CommandError as error:
-            if (
-                error.code == OperationError.VERIFICATION_FAILED
-                and module.whole_state_readback
-            ):
+            if error.code == OperationError.VERIFICATION_FAILED and module.whole_state_readback:
                 raise CommandError(
                     OperationError.OUTCOME_UNKNOWN, error.message, details=error.details
                 ) from None

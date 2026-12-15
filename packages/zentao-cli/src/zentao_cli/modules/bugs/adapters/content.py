@@ -169,9 +169,7 @@ def web_root(base_path: str) -> str:
 def image_paragraphs(image_ids: Sequence[int], root: str) -> str:
     """One standalone paragraph per uploaded image, as the comment path already did."""
 
-    return "".join(
-        f'<p><img src="{root}/file-read-{file_id}.png" /></p>' for file_id in image_ids
-    )
+    return "".join(f'<p><img src="{root}/file-read-{file_id}.png" /></p>' for file_id in image_ids)
 
 
 def render_html_with_images(text: str, image_ids: Sequence[int], root: str) -> str:

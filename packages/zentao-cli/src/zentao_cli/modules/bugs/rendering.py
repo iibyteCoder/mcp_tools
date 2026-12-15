@@ -125,9 +125,7 @@ def render_options(data: Any) -> None:
     click.echo(f"Modules: {len(modules) if isinstance(modules, list) else 0}")
     assignees = data.get("assignees", [])
     evidence = data.get("assignee_evidence", "")
-    click.echo(
-        f"Assignees: {len(assignees) if isinstance(assignees, list) else 0} ({evidence})"
-    )
+    click.echo(f"Assignees: {len(assignees) if isinstance(assignees, list) else 0} ({evidence})")
     truncated = data.get("truncated", [])
     if truncated:
         click.echo(f"Truncated: {', '.join(str(item) for item in truncated)}")

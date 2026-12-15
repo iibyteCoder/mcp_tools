@@ -52,9 +52,7 @@ class UploadStepRunner:
                 ).serialized()
             except Exception as error:
                 record["state"] = (
-                    OperationState.PARTIALLY_APPLIED
-                    if uploaded_files
-                    else OperationState.UNKNOWN
+                    OperationState.PARTIALLY_APPLIED if uploaded_files else OperationState.UNKNOWN
                 )
                 record["steps"][step] = {"state": StepState.UNKNOWN}
                 self.store.save(record)

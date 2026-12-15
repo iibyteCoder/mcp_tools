@@ -139,9 +139,7 @@ class Gateway:
         return ()
 
     async def bug(self, bug_id: int) -> BugDetail:
-        return created_detail(
-            image_ids=self.uploaded_ids, with_attachments=self.with_attachments
-        )
+        return created_detail(image_ids=self.uploaded_ids, with_attachments=self.with_attachments)
 
     async def upload_image(self, name: str, content: bytes, uid: str) -> dict[str, object]:
         assert re.fullmatch(r"[a-f0-9]{32}", uid)
@@ -195,9 +193,7 @@ async def test_plan_freezes_evidence_hashes(tmp_path) -> None:
     second = png_file(tmp_path / "img", "two.png", PNG + b"x")
     gateway = Gateway()
 
-    plan = await service(tmp_path / "store", gateway).plan(
-        draft(), (first, second)
-    )
+    plan = await service(tmp_path / "store", gateway).plan(draft(), (first, second))
 
     evidence = plan.precondition.evidence
     assert [item.name for item in evidence] == ["one.png", "two.png"]

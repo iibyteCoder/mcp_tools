@@ -112,9 +112,7 @@ class BugCreationService:
                 },
             )
 
-    async def options(
-        self, product_id: int, project_id: int | None = None
-    ) -> BugCreationOptions:
+    async def options(self, product_id: int, project_id: int | None = None) -> BugCreationOptions:
         self._supported()
         if product_id < 1 or (project_id is not None and project_id < 1):
             raise CommandError(
@@ -123,9 +121,7 @@ class BugCreationService:
                 details={"product_id": product_id, "project_id": project_id},
             )
         form = await self._port.form_options(product_id, project_id)
-        assignees, evidence = await assignables_with_evidence(
-            self._port, product_id, project_id
-        )
+        assignees, evidence = await assignables_with_evidence(self._port, product_id, project_id)
         people, people_cut = capped(assignees, MAX_ASSIGNABLE_PEOPLE)
         truncated = (*form.truncated, _ASSIGNEES_FIELD) if people_cut else form.truncated
         return BugCreationOptions(
@@ -188,22 +184,16 @@ class BugCreateService:
     async def actor(self) -> str:
         return (await self.port.me()).account
 
-    async def plan(
-        self, draft: BugCreateDraft, images: tuple[Path, ...] = ()
-    ) -> BugCreatePlan:
+    async def plan(self, draft: BugCreateDraft, images: tuple[Path, ...] = ()) -> BugCreatePlan:
         self._supported()
         normalized = normalize_draft(draft)
-        options = await self.port.form_options(
-            normalized.product_id, normalized.project_id
-        )
+        options = await self.port.form_options(normalized.product_id, normalized.project_id)
         assignees, evidence = await assignables_with_evidence(
             self.port, normalized.product_id, normalized.project_id
         )
         resolved = resolve_defaults(normalized, options)
         page_builds = await self._page_builds(resolved)
-        validate_against_options(
-            resolved, options, assignees, evidence, page_builds=page_builds
-        )
+        validate_against_options(resolved, options, assignees, evidence, page_builds=page_builds)
         recent = await self._recent_checked(
             resolved.product_id, title=resolved.title, operation_id=None
         )
@@ -331,14 +321,10 @@ class BugCreateService:
         if files:
             uid = self._album_uid
             if uid is None:
-                raise CommandError(
-                    OperationError.INVALID_RECORD, "缺少本次上传会话，不能创建 Bug"
-                )
+                raise CommandError(OperationError.INVALID_RECORD, "缺少本次上传会话，不能创建 Bug")
             uploaded = [item["id"] for item in record.get("uploaded", [])]
             if len(uploaded) != len(files):
-                raise CommandError(
-                    OperationError.INVALID_RECORD, "已上传图片数量与计划不一致"
-                )
+                raise CommandError(OperationError.INVALID_RECORD, "已上传图片数量与计划不一致")
             document["uid"] = uid
             document["images"] = uploaded
         response = await self.port.create_bug(document)
@@ -348,23 +334,17 @@ class BugCreateService:
             _journal(record)["created_bug_id"] = identifier
             self.store.save(record)
 
-    async def readback(
-        self, plan: BugCreatePlan, record: JournalRecord
-    ) -> JsonObject | None:
+    async def readback(self, plan: BugCreatePlan, record: JournalRecord) -> JsonObject | None:
         if self._duplicate is not None:
             return duplicate_result(self._duplicate).model_dump(mode="json")
         uploaded = _uploaded_ids(record)
         recorded = _journal(record).get("created_bug_id")
         if isinstance(recorded, int):
             return await self._result(plan, recorded, adopted=False, uploaded=uploaded)
-        recent = [
-            existing_summary(bug) for bug in await self._recent(int(plan.payload.product))
-        ]
+        recent = [existing_summary(bug) for bug in await self._recent(int(plan.payload.product))]
         candidates = adoption_candidates(recent, plan, plan.actor)
         if len(candidates) == 1:
-            return await self._result(
-                plan, candidates[0].id, adopted=True, uploaded=uploaded
-            )
+            return await self._result(plan, candidates[0].id, adopted=True, uploaded=uploaded)
         if len(candidates) > 1:
             # Several new same-title Bugs: none can be adopted safely.
             return None
@@ -389,7 +369,6 @@ class BugCreateService:
         if not _images_verified(plan, detail, uploaded):
             return None
         return result.model_dump(mode="json")
-
 
     async def _page_builds(self, draft: BugCreateDraft) -> tuple[str, ...]:
         """The creation page form is the only vendor source of `openedBuild`."""
@@ -427,9 +406,8 @@ class BugCreateService:
                     details={"path": str(resolved)},
                 )
             content = resolved.read_bytes()
-            if (
-                resolved.suffix.lower() != f".{EVIDENCE_EXTENSION}"
-                or not content.startswith(PNG_SIGNATURE)
+            if resolved.suffix.lower() != f".{EVIDENCE_EXTENSION}" or not content.startswith(
+                PNG_SIGNATURE
             ):
                 raise CommandError(
                     BugCreateError.INVALID_DRAFT,
@@ -497,9 +475,7 @@ def _uploaded_ids(record: JournalRecord) -> tuple[int, ...]:
     return tuple(int(item["id"]) for item in record.get("uploaded", []))
 
 
-def _images_verified(
-    plan: BugCreatePlan, detail: BugDetail, uploaded: tuple[int, ...]
-) -> bool:
+def _images_verified(plan: BugCreatePlan, detail: BugDetail, uploaded: tuple[int, ...]) -> bool:
     """Every frozen image must be attached and referenced inside the steps."""
 
     if not plan.precondition.evidence:

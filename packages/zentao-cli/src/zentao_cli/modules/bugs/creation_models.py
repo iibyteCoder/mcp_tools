@@ -123,9 +123,7 @@ class BugCreatePrecondition(DomainModel):
     existing_bugs: tuple[ExistingBug, ...] = ()
     assignee_evidence: AssigneeEvidence = AssigneeEvidence.UNAVAILABLE
     # Frozen at plan time so a later apply can never upload different bytes.
-    evidence: tuple[EvidenceFile, ...] = Field(
-        default=(), max_length=MAX_EVIDENCE_FILES
-    )
+    evidence: tuple[EvidenceFile, ...] = Field(default=(), max_length=MAX_EVIDENCE_FILES)
     # The creation page form and the field-options endpoint disagree on build
     # lists, so the accepted `openedBuild` values are validated against the
     # creation page and this records which source was actually used.
@@ -135,9 +133,7 @@ class BugCreatePrecondition(DomainModel):
 class BugCreatePlan(OperationPlan):
     """Frozen create plan: exact payload plus the state it was validated against."""
 
-    schema_version: Literal["zentao-cli.bug-create-plan/v1"] = (
-        "zentao-cli.bug-create-plan/v1"
-    )
+    schema_version: Literal["zentao-cli.bug-create-plan/v1"] = "zentao-cli.bug-create-plan/v1"
     operation: Literal[BugOperation.CREATE] = BugOperation.CREATE
     payload: BugCreatePayload
     precondition: BugCreatePrecondition

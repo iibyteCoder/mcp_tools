@@ -14,7 +14,7 @@ from zentao_cli.modules.bugs.creation_models import (
     FormOption,
 )
 from zentao_cli.modules.bugs.models import BugSummary
-from zentao_cli.modules.catalog.models import EntityReference, PersonReference
+from zentao_cli.modules.catalog.models import PersonReference
 from zentao_cli.platform.operations.models import OperationError
 from zentao_cli.platform.operations.store import OperationStore
 

@@ -793,12 +793,33 @@ def test_installed_cli_export_refresh_preserves_local_records(tmp_path: Path, at
         path.write_bytes(content)
     with _workflow_server() as url:
         result = subprocess.run(
-            _resolve_cli() + ["--base-url", url, "--account", "tester", "--backend", "legacy",
-                "--json", "qa", "bug", "export", "70455", "--output", str(target.parent),
-                "--attachments", attachments, "--overwrite"],
-            capture_output=True, encoding="utf-8", timeout=40,
-            env={**os.environ, "ZENTAO_CONFIG_DIR": str(tmp_path / "config"),
-                 "ZENTAO_PASSWORD": "fixture-secret"},
+            _resolve_cli()
+            + [
+                "--base-url",
+                url,
+                "--account",
+                "tester",
+                "--backend",
+                "legacy",
+                "--json",
+                "qa",
+                "bug",
+                "export",
+                "70455",
+                "--output",
+                str(target.parent),
+                "--attachments",
+                attachments,
+                "--overwrite",
+            ],
+            capture_output=True,
+            encoding="utf-8",
+            timeout=40,
+            env={
+                **os.environ,
+                "ZENTAO_CONFIG_DIR": str(tmp_path / "config"),
+                "ZENTAO_PASSWORD": "fixture-secret",
+            },
         )
     assert result.returncode == 0, result.stdout + result.stderr
     assert json.loads(result.stdout)["data"]["succeeded"] == 1

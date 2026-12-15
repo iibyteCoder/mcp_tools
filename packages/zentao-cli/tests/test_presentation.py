@@ -97,9 +97,7 @@ def test_raw_get_defaults_to_summary_and_writes_full_utf8_atomically(tmp_path, m
                     iter=getattr(application, "iter_bugs", None),
                 ),
                 bug_ops=SimpleNamespace(
-                    assignment=SimpleNamespace(
-                        plan=getattr(application, "plan_assignment", None)
-                    ),
+                    assignment=SimpleNamespace(plan=getattr(application, "plan_assignment", None)),
                     resolution=SimpleNamespace(
                         inspect=getattr(application, "resolve", None),
                         plan=getattr(application, "resolve", None),
@@ -236,9 +234,7 @@ def test_builds_list_requires_one_scope_and_returns_stable_catalog(monkeypatch) 
                     iter=getattr(application, "iter_bugs", None),
                 ),
                 bug_ops=SimpleNamespace(
-                    assignment=SimpleNamespace(
-                        plan=getattr(application, "plan_assignment", None)
-                    ),
+                    assignment=SimpleNamespace(plan=getattr(application, "plan_assignment", None)),
                     resolution=SimpleNamespace(
                         inspect=getattr(application, "resolve", None),
                         plan=getattr(application, "resolve", None),
@@ -315,9 +311,7 @@ def test_structured_application_failure_always_has_nonzero_exit_code(monkeypatch
                     iter=getattr(application, "iter_bugs", None),
                 ),
                 bug_ops=SimpleNamespace(
-                    assignment=SimpleNamespace(
-                        plan=getattr(application, "plan_assignment", None)
-                    ),
+                    assignment=SimpleNamespace(plan=getattr(application, "plan_assignment", None)),
                     resolution=SimpleNamespace(
                         inspect=getattr(application, "resolve", None),
                         plan=getattr(application, "resolve", None),
@@ -423,9 +417,7 @@ def test_jsonl_file_contains_item_and_summary_and_stdout_response(tmp_path, monk
                     iter=getattr(application, "iter_bugs", None),
                 ),
                 bug_ops=SimpleNamespace(
-                    assignment=SimpleNamespace(
-                        plan=getattr(application, "plan_assignment", None)
-                    ),
+                    assignment=SimpleNamespace(plan=getattr(application, "plan_assignment", None)),
                     resolution=SimpleNamespace(
                         inspect=getattr(application, "resolve", None),
                         plan=getattr(application, "resolve", None),

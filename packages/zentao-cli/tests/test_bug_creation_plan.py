@@ -66,9 +66,7 @@ class Gateway:
         self.page_builds = page_builds
         self.page_error = page_error
         self.people = (
-            people
-            if people is not None
-            else (PersonReference(account="chenw", name="陈薇"),)
+            people if people is not None else (PersonReference(account="chenw", name="陈薇"),)
         )
         self.recent = recent
         self.writes = 0

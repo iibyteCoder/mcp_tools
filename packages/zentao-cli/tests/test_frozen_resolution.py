@@ -121,9 +121,7 @@ async def test_legacy_record_without_schema_version_is_unsupported(tmp_path):
     gateway = Gateway()
     store = OperationStore(tmp_path, "s")
     handler = BugResolutionService(gateway, store)
-    intent = ResolveIntent(
-        bug_id=7, mode="plan", resolution="fixed", build="trunk", comment="修复"
-    )
+    intent = ResolveIntent(bug_id=7, mode="plan", resolution="fixed", build="trunk", comment="修复")
     plan = await handler.plan(intent)
     record = store.read(str(plan["operation_id"]))
     assert record is not None

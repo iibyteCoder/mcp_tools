@@ -41,9 +41,7 @@ class TaskService:
 
     async def precondition(self, plan: TaskPlan) -> None:
         if await self.snapshot(plan.target_id) != plan.before:
-            raise CommandError(
-                OperationError.PRECONDITION_FAILED, "Target changed after planning"
-            )
+            raise CommandError(OperationError.PRECONDITION_FAILED, "Target changed after planning")
 
     async def prepare(self, plan: TaskPlan, record: JournalRecord) -> None:
         return None

@@ -247,9 +247,7 @@ class BugResolutionService:
     async def send(self, plan: FrozenResolution, record: JournalRecord) -> None:
         await self.gateway.resolve_bug(plan.intent.bug_id, plan.plan.payload)
 
-    async def readback(
-        self, plan: FrozenResolution, record: JournalRecord
-    ) -> JsonObject | None:
+    async def readback(self, plan: FrozenResolution, record: JournalRecord) -> JsonObject | None:
         after = await self.gateway.bug(plan.intent.bug_id)
         if after.id != plan.intent.bug_id or not matches_resolution(
             after, plan.intent, plan.plan.payload.get("resolvedBuild")

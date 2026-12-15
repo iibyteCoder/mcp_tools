@@ -45,9 +45,7 @@ class EffortService:
 
     async def precondition(self, plan: EffortPlan) -> None:
         if await self.snapshot(plan.target_id) != plan.before:
-            raise CommandError(
-                OperationError.PRECONDITION_FAILED, "Target changed after planning"
-            )
+            raise CommandError(OperationError.PRECONDITION_FAILED, "Target changed after planning")
 
     async def prepare(self, plan: EffortPlan, record: JournalRecord) -> None:
         return None

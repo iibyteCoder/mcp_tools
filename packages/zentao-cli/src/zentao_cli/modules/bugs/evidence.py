@@ -95,9 +95,7 @@ async def export_bug(
         async def download(index: int) -> None:
             reference = references[index]
             path = attachments_dir / f"{reference.id}.{reference.extension}"
-            temporary = path.with_name(
-                f".{path.name}{BugExportArtifactSuffix.ATTACHMENT_DOWNLOAD}"
-            )
+            temporary = path.with_name(f".{path.name}{BugExportArtifactSuffix.ATTACHMENT_DOWNLOAD}")
             for attempt in range(EXPORT_ATTACHMENT_ATTEMPTS):
                 try:
                     result = await client.download_file(
@@ -130,9 +128,7 @@ async def export_bug(
             async with asyncio.TaskGroup() as group:
                 for index in range(len(references)):
                     group.create_task(download(index))
-            relative_files.extend(
-                Path(item.path) for item in downloaded if item is not None
-            )
+            relative_files.extend(Path(item.path) for item in downloaded if item is not None)
 
         _write_text(
             target / BugExportDocument.MANIFEST,
@@ -143,9 +139,7 @@ async def export_bug(
                 backend=BackendName(client.backend_name),
                 documents=tuple(documents),
                 attachments=tuple(item for item in downloaded if item is not None),
-                attachment_failures=tuple(
-                    item for item in attachment_failures if item is not None
-                ),
+                attachment_failures=tuple(item for item in attachment_failures if item is not None),
             ).model_dump_json(by_alias=True, indent=2),
         )
         relative_files.append(Path(BugExportDocument.MANIFEST))

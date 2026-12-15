@@ -295,17 +295,11 @@ def normalize_title(title: str) -> str:
     return " ".join(title.split())
 
 
-def existing_title_matches(
-    bugs: Sequence[BugSummary], title: str
-) -> tuple[ExistingBug, ...]:
+def existing_title_matches(bugs: Sequence[BugSummary], title: str) -> tuple[ExistingBug, ...]:
     """Same-title Bugs already on the product list, newest first as scanned."""
 
     wanted = normalize_title(title)
-    return tuple(
-        existing_summary(bug)
-        for bug in bugs
-        if normalize_title(bug.title) == wanted
-    )
+    return tuple(existing_summary(bug) for bug in bugs if normalize_title(bug.title) == wanted)
 
 
 def duplicate_result(existing: ExistingBug) -> BugCreateResult:
@@ -416,9 +410,7 @@ def compare_payload(
         if observed == value or (observed == "" and value == ""):
             matched.append(field)
         else:
-            mismatched.append(
-                BugCreateFieldMismatch(field=field, expected=value, actual=observed)
-            )
+            mismatched.append(BugCreateFieldMismatch(field=field, expected=value, actual=observed))
     return tuple(matched), tuple(mismatched)
 
 

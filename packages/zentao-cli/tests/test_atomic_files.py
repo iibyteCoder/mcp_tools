@@ -17,11 +17,14 @@ class WindowsFileStatus:
     st_file_attributes: int
 
 
-@pytest.mark.parametrize("mode,attributes,expected", [
-    (stat.S_IFDIR, stat.FILE_ATTRIBUTE_REPARSE_POINT, True),
-    (stat.S_IFLNK, 0, True),
-    (stat.S_IFREG, 0, False),
-])
+@pytest.mark.parametrize(
+    "mode,attributes,expected",
+    [
+        (stat.S_IFDIR, stat.FILE_ATTRIBUTE_REPARSE_POINT, True),
+        (stat.S_IFLNK, 0, True),
+        (stat.S_IFREG, 0, False),
+    ],
+)
 def test_link_guard_recognizes_windows_junctions_and_symlinks(
     tmp_path, monkeypatch, mode, attributes, expected
 ):

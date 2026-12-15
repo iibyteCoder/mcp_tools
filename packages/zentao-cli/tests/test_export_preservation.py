@@ -19,10 +19,16 @@ class Gateway:
     backend_name = "legacy"
 
     async def bug(self, bug_id):
-        return build_bug_detail({"bug": {
-            "id": bug_id, "title": "fresh title", "status": "active",
-            "files": {"10": {"id": "10", "extension": "png", "title": "screen"}},
-        }})
+        return build_bug_detail(
+            {
+                "bug": {
+                    "id": bug_id,
+                    "title": "fresh title",
+                    "status": "active",
+                    "files": {"10": {"id": "10", "extension": "png", "title": "screen"}},
+                }
+            }
+        )
 
     async def download_file(self, file_id, extension, destination):
         destination.write_bytes(b"fresh attachment")
@@ -80,22 +86,23 @@ async def test_refresh_preserves_all_local_assets(tmp_path, attachments):
     (target / "empty-evidence").mkdir()
     (target / "README.md").write_text("stale", encoding="utf-8")
     (target / "attachments/10.png").write_bytes(b"old attachment")
-    result = await export_bug(gateway, 2, tmp_path, overwrite=True,
-                              download_attachments=attachments)
+    result = await export_bug(
+        gateway, 2, tmp_path, overwrite=True, download_attachments=attachments
+    )
     for name, content in assets.items():
         assert (target / name).read_bytes() == content
     assert (target / "empty-evidence").is_dir()
     assert "fresh title" in (target / "README.md").read_text(encoding="utf-8")
     assert (target / "attachments/10.png").read_bytes() == (
-        b"fresh attachment" if attachments else b"old attachment")
+        b"fresh attachment" if attachments else b"old attachment"
+    )
     assert result.attachments == int(attachments)
     manifest = json.loads((target / "manifest.json").read_text(encoding="utf-8"))
     assert manifest["attachments"][0]["path"] == "attachments/10.png"
 
 
 def tree(root):
-    return {p.relative_to(root).as_posix(): p.read_bytes()
-            for p in root.rglob("*") if p.is_file()}
+    return {p.relative_to(root).as_posix(): p.read_bytes() for p in root.rglob("*") if p.is_file()}
 
 
 @pytest.mark.parametrize("occupied", ["file", "nonempty", "empty", "absent"])
@@ -120,9 +127,14 @@ async def test_initial_export_target_contract(tmp_path, occupied):
 async def test_unowned_and_type_conflicts_leave_target_unchanged(tmp_path, collision):
     target = tmp_path / "2"
     target.mkdir()
-    path = target / {"attachment": "attachments/10.png",
-                     "document-directory": "README.md/nested/proof",
-                     "attachment-directory": "attachments/proof"}[collision]
+    path = (
+        target
+        / {
+            "attachment": "attachments/10.png",
+            "document-directory": "README.md/nested/proof",
+            "attachment-directory": "attachments/proof",
+        }[collision]
+    )
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(b"mine")
     if collision == "attachment-directory":
@@ -158,8 +170,10 @@ async def test_attachment_removed_from_server_is_still_retained(tmp_path):
     await export_bug(Gateway(), 2, tmp_path)
     gateway = Gateway()
     detail = await gateway.bug(2)
+
     async def without_attachments(bug_id):
         return detail.model_copy(update={"attachments": ()})
+
     gateway.bug = without_attachments
     result = await export_bug(gateway, 2, tmp_path, overwrite=True)
     assert result.attachments == 0
@@ -193,18 +207,22 @@ async def test_precommit_failure_keeps_original_bundle(tmp_path, monkeypatch, ph
     await export_bug(Gateway(), 2, tmp_path)
     (tmp_path / "2/fact").write_bytes(b"proof")
     before = tree(tmp_path / "2")
+
     def fail(*args, **kwargs):
         raise OSError("injected precommit failure")
+
     if phase == "render":
         monkeypatch.setattr("zentao_cli.modules.bugs.evidence._write_text", fail)
     elif phase == "copy":
         monkeypatch.setattr("zentao_cli.modules.bugs.export_bundle.shutil.copy2", fail)
     else:
         original = Path.replace
+
         def fail_backup(source, destination):
             if Path(destination).name.endswith(".backup"):
                 fail()
             return original(source, destination)
+
         monkeypatch.setattr(Path, "replace", fail_backup)
     with pytest.raises(OSError):
         await export_bug(Gateway(), 2, tmp_path, overwrite=True)
@@ -226,8 +244,14 @@ async def test_download_cancellation_preserves_original(tmp_path):
     await export_bug(Gateway(), 2, tmp_path, overwrite=True)
 
 
-@pytest.mark.parametrize("invalid", ["bad json", '{"schema":"unknown"}',
-    '{"schema":"zentao-bug-export/v7","bug_id":2,"attachments":[{"path":"../proof"}]}'])
+@pytest.mark.parametrize(
+    "invalid",
+    [
+        "bad json",
+        '{"schema":"unknown"}',
+        '{"schema":"zentao-bug-export/v7","bug_id":2,"attachments":[{"path":"../proof"}]}',
+    ],
+)
 async def test_invalid_manifest_fails_closed(tmp_path, invalid):
     target = tmp_path / "2"
     target.mkdir()
@@ -251,10 +275,12 @@ async def test_publish_failure_rolls_back(tmp_path, monkeypatch, failure):
     await export_bug(Gateway(), 2, tmp_path)
     before = tree(tmp_path / "2")
     original = Path.replace
+
     def fail(source, destination):
         if source.name.endswith(".part") and Path(destination).name == "2":
             raise failure("publish failed")
         return original(source, destination)
+
     monkeypatch.setattr(Path, "replace", fail)
     with pytest.raises(failure):
         await export_bug(Gateway(), 2, tmp_path, overwrite=True)
@@ -267,10 +293,12 @@ async def test_failed_rollback_keeps_backup_and_prevents_further_refresh(tmp_pat
     (tmp_path / "2/fact").write_bytes(b"proof")
     before = tree(tmp_path / "2")
     original = Path.replace
+
     def fail(source, destination):
         if Path(destination) == tmp_path / "2" and source.name.endswith((".part", ".backup")):
             raise OSError("publish and restore unavailable")
         return original(source, destination)
+
     with monkeypatch.context() as patch:
         patch.setattr(Path, "replace", fail)
         with pytest.raises(OSError):
@@ -290,12 +318,14 @@ async def test_new_target_during_publication_keeps_both_directories(tmp_path, mo
     await export_bug(Gateway(), 2, tmp_path)
     (tmp_path / "2/fact").write_bytes(b"old")
     original = Path.replace
+
     def concurrent_change(source, destination):
         result = original(source, destination)
         if Path(destination).name.endswith(".backup"):
             (tmp_path / "2").mkdir()
             (tmp_path / "2/new-proof").write_bytes(b"new")
         return result
+
     monkeypatch.setattr(Path, "replace", concurrent_change)
     with pytest.raises(ExportError):
         await export_bug(Gateway(), 2, tmp_path, overwrite=True)
@@ -324,7 +354,7 @@ async def test_hard_process_exit_keeps_backup_and_prevents_further_refresh(tmp_p
     await export_bug(Gateway(), 2, tmp_path)
     (tmp_path / "2/fact").write_bytes(b"proof")
     before = tree(tmp_path / "2")
-    script = '''
+    script = """
 import os, sys
 from pathlib import Path
 from zentao_cli.modules.bugs.export_transaction import ExportTransaction
@@ -336,7 +366,7 @@ with ExportTransaction(root, 2, overwrite=True) as tx:
         (tx.stage / "new").write_text("new generation")
         tx.stage.replace(tx.target)
     os._exit(73)
-'''
+"""
     result = subprocess.run([sys.executable, "-c", script, str(tmp_path), str(published)])
     assert result.returncode == 73
     backup = next(tmp_path.glob(".2.*.backup"))

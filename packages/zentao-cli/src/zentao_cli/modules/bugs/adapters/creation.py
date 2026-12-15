@@ -175,9 +175,7 @@ def _image_ids(payload: JsonObject) -> tuple[int, ...]:
     try:
         return tuple(int(str(item)) for item in values)
     except (TypeError, ValueError) as error:
-        raise CommandError(
-            BugCreateError.INVALID_DRAFT, "创建计划包含无效的附件 ID"
-        ) from error
+        raise CommandError(BugCreateError.INVALID_DRAFT, "创建计划包含无效的附件 ID") from error
 
 
 def parse_create_response(payload: Any) -> JsonObject:

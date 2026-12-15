@@ -131,9 +131,7 @@ class LegacyBugAdapter:
         return {"accepted": True}
 
     def _render_comment(self, body: str, images: tuple[int, ...]) -> str:
-        return render_html_with_images(
-            body, images, web_root(self.session.http.base_url.path)
-        )
+        return render_html_with_images(body, images, web_root(self.session.http.base_url.path))
 
     async def edit_comment(
         self, action_id: int, body: str, uid: str, images: tuple[int, ...] = ()

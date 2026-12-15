@@ -195,18 +195,14 @@ class CommentWorkflow:
     async def send(self, plan: CommentPlan, record: JournalRecord) -> None:
         uid = self._album_uid
         if uid is None:
-            raise CommandError(
-                OperationError.INVALID_RECORD, "缺少本次上传会话，不能提交备注"
-            )
+            raise CommandError(OperationError.INVALID_RECORD, "缺少本次上传会话，不能提交备注")
         images = tuple(item["id"] for item in record["uploaded"])
         if plan.edit_action is not None:
             await self.gateway.edit_comment(plan.edit_action, plan.body, uid, images)
         else:
             await self.gateway.comment_bug(plan.bug_id, plan.body, uid, images)
 
-    async def readback(
-        self, plan: CommentPlan, record: JournalRecord
-    ) -> JsonObject | None:
+    async def readback(self, plan: CommentPlan, record: JournalRecord) -> JsonObject | None:
         after = await self.gateway.bug(plan.bug_id)
         if after.id != plan.bug_id or business_fields(after) != plan.before_fields:
             return None
@@ -227,9 +223,7 @@ class CommentWorkflow:
         expected_ids = {item["id"] for item in record.get("uploaded", [])}
         if len(expected_ids) != len(plan.evidence):
             return None
-        candidates = [
-            action for action in candidates if set(action.image_file_ids) == expected_ids
-        ]
+        candidates = [action for action in candidates if set(action.image_file_ids) == expected_ids]
         candidates = [
             action
             for action in candidates

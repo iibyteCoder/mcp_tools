@@ -30,9 +30,7 @@ def detail(assigned_to: str = "alice", title: str = "示例 Bug"):
                 "steps": "复现步骤",
             },
             "users": {"alice": "Alice", "songmd": "Song"},
-            "actions": {
-                "1": {"id": 1, "actor": "tester", "action": "opened", "comment": ""}
-            },
+            "actions": {"1": {"id": 1, "actor": "tester", "action": "opened", "comment": ""}},
         }
     )
 

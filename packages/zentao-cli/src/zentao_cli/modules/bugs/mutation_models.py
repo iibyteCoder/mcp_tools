@@ -67,8 +67,6 @@ class BugAssignmentPrecondition(DomainModel):
 
 
 class BugAssignmentPlan(TargetedPlan[BugAssignmentPrecondition]):
-    schema_version: Literal["zentao-cli.bug-assign-plan/v1"] = (
-        "zentao-cli.bug-assign-plan/v1"
-    )
+    schema_version: Literal["zentao-cli.bug-assign-plan/v1"] = "zentao-cli.bug-assign-plan/v1"
     operation: Literal[BugOperation.ASSIGN] = BugOperation.ASSIGN
     payload: BugAssignmentInput
