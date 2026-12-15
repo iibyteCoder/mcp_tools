@@ -16,7 +16,7 @@
 
 现有 `presentation → application → domain` 分层、`ZentaoApplication`、两个 backend adapter、唯一认证协调模块及 response/v2 均可保留。
 
-当前 `ResolutionWorkflow` 已封装 inspect/plan/apply、白名单写入、超时回读和状态核对，但存在以下扩展缺口：
+resolve 的只读 `--inspect` 由 `BugResolutionService.inspect()` 直接 GET（`gateway.bug` → `resolution_facts` → capabilities），所有写入统一走 `OperationRegistry → BugResolutionService → OperationPipeline` 单管线，不保留第二套执行分支或 re-export。2.2 时存在以下扩展缺口：
 
 - `bug_workflow: true` 实际仅证明 resolve 可用，不能代表 comment、edit、activate 或 close。
 - `ResolvePlan.payload` 带厂商字段，计划与执行重新组装，尚无持久化的冻结计划及内容一致性校验。
