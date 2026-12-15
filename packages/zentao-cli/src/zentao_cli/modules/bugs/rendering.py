@@ -131,3 +131,51 @@ def render_options(data: Any) -> None:
     truncated = data.get("truncated", [])
     if truncated:
         click.echo(f"Truncated: {', '.join(str(item) for item in truncated)}")
+
+
+def render_create(data: Any) -> None:
+    """Show a frozen create plan or its verified three-state result."""
+
+    if not isinstance(data, dict):
+        click.echo(str(data))
+        return
+    payload = data.get("payload")
+    if isinstance(payload, dict):
+        precondition = data.get("precondition", {})
+        click.echo(f"Plan: {data.get('operation_id', '?')}")
+        click.echo(
+            f"Target: product {payload.get('product')} / project {payload.get('project')}"
+            f" / module {payload.get('module')} / branch {payload.get('branch')}"
+        )
+        click.echo(
+            f"Bug: type={payload.get('type')} severity={payload.get('severity')}"
+            f" pri={payload.get('pri')} assignedTo={payload.get('assignedTo') or '(none)'}"
+        )
+        click.echo(f"Title: {payload.get('title', '')}")
+        if isinstance(precondition, dict):
+            similar = precondition.get("similar_bugs", [])
+            click.echo(
+                f"Precondition: before_max_bug_id={precondition.get('before_max_bug_id')}"
+                f" similar_bugs={len(similar) if isinstance(similar, list) else 0}"
+                f" opened_build_source={precondition.get('opened_build_source')}"
+                f" assignee_evidence={precondition.get('assignee_evidence')}"
+            )
+        return
+    if "outcome" in data:
+        click.echo(
+            f"Outcome: {data.get('outcome')} bug_id={data.get('bug_id')}"
+            f" adopted={data.get('adopted', False)}"
+        )
+        mismatched = data.get("mismatched", [])
+        if mismatched:
+            for item in mismatched:
+                if isinstance(item, dict):
+                    click.echo(
+                        f"Mismatch {item.get('field')}: expected={item.get('expected')}"
+                        f" actual={item.get('actual')}"
+                    )
+        opened = data.get("opened_action_id")
+        if opened is not None:
+            click.echo(f"Opened action: {opened}")
+        return
+    click.echo(str(data))

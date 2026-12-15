@@ -195,6 +195,7 @@ def test_target_command_tree_has_no_legacy_aliases() -> None:
         "show",
         "export",
         "options",
+        "create",
         "assign",
         "resolve",
         "comment",

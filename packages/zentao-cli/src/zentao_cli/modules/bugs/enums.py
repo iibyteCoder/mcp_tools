@@ -39,6 +39,7 @@ class BugOperation(StrEnum):
     SHOW = "bug.show"
     EXPORT = "bug.export"
     OPTIONS = "bug.options"
+    CREATE = "bug.create"
     ASSIGN = "bug.assign"
     RESOLVE = "bug.resolve"
     COMMENT = "bug.comment"
@@ -70,6 +71,34 @@ class BugFormError(StrEnum):
     INVALID_SCOPE = "INVALID_FORM_SCOPE"
     OPTIONS_UNAVAILABLE = "FORM_OPTIONS_UNAVAILABLE"
     ASSIGNEES_UNAVAILABLE = "ASSIGNEES_UNAVAILABLE"
+
+
+class BugCreateError(StrEnum):
+    """Stable validation errors specific to Bug creation."""
+
+    INVALID_DRAFT = "INVALID_BUG_DRAFT"
+    MODULE_NOT_IN_TREE = "MODULE_NOT_IN_TREE"
+    TYPE_NOT_AVAILABLE = "TYPE_NOT_AVAILABLE"
+    VERSION_NOT_AVAILABLE = "VERSION_NOT_AVAILABLE"
+    LEVEL_NOT_AVAILABLE = "LEVEL_NOT_AVAILABLE"
+    ASSIGNEE_NOT_AVAILABLE = "ASSIGNEE_NOT_AVAILABLE"
+    RESPONSE_INVALID = "CREATE_RESPONSE_INVALID"
+
+
+class BugCreateOutcome(StrEnum):
+    """The only three outcomes a create attempt can be verified into."""
+
+    CREATED = "created"
+    DUPLICATE_EXISTING = "duplicate_existing"
+    UNKNOWN = "unknown"
+
+
+class BugCreateBuildSource(StrEnum):
+    """Where the accepted `openedBuild` values were validated against."""
+
+    FORM_OPTIONS = "form-options"
+    FIELD_OPTIONS = "field-options"
+    UNVALIDATED = "unvalidated"
 
 
 class BugType(StrEnum):

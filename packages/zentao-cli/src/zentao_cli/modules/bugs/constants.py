@@ -20,3 +20,33 @@ DEFAULT_BUG_SEVERITY: Final = BugSeverity.LEVEL_3
 DEFAULT_BUG_PRIORITY: Final = BugPriority.LEVEL_3
 MAX_FORM_OPTIONS: Final = 500
 MAX_ASSIGNABLE_PEOPLE: Final = 100
+
+# Bug creation: the live form endpoint is `bug-create-{product}-{branch}.html`
+# and its form posts back to itself; context segments are appended explicitly.
+BUG_CREATE_ROUTE: Final = "bug-create-{product_id}-{branch}-{module_id}-{project_id}.html"
+DEFAULT_BUG_BRANCH: Final = "trunk"
+DEFAULT_BUG_STATUS: Final = "active"
+MAX_CREATE_SCAN: Final = 50
+MAX_CREATE_TITLE_LENGTH: Final = 255
+MAX_CREATE_STEPS_LENGTH: Final = 20_000
+MAX_CREATE_BUILDS: Final = 5
+MAX_CREATE_MAILTO: Final = 5
+MAX_CREATE_KEYWORDS: Final = 10
+BUG_CREATE_FORM_FIELDS: Final = (
+    "product",
+    "project",
+    "module",
+    "title",
+    "steps",
+    "type",
+    "severity",
+    "pri",
+    "assignedTo",
+    "keywords",
+    "deadline",
+    "status",
+)
+BUG_CREATE_MULTI_FIELDS: Final = (
+    ("openedBuild", "openedBuild[]"),
+    ("mailto", "mailto[]"),
+)

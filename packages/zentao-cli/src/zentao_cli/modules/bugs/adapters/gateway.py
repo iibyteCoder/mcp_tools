@@ -16,6 +16,7 @@ from zentao_cli.domain import (
     DownloadResult,
     IdentitySummary,
 )
+from zentao_cli.domain.json import JsonObject
 from zentao_cli.modules.bugs.adapters.creation import (
     build_assignables,
     build_form_options,
@@ -249,6 +250,20 @@ class BugGateway:
             )
         )
         return build_assignables(content)
+
+    async def create_page_builds(
+        self, product_id: int, branch: str, module_id: int, project_id: int
+    ) -> tuple[str, ...]:
+        return await self.connection.read(
+            lambda backend: creation_adapter(backend).create_page_builds(
+                product_id, branch, module_id, project_id
+            )
+        )
+
+    async def create_bug(self, payload: JsonObject) -> JsonObject:
+        return await self.connection.write(
+            lambda backend: creation_adapter(backend).create_bug(payload)
+        )
 
 
 def resource_adapter(backend: BackendPort) -> LegacyBugAdapter | RestBugAdapter:

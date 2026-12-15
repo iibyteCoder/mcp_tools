@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from zentao_cli.modules.bugs.adapters import BugGateway
 from zentao_cli.modules.bugs.assignment import BugAssignmentService
 from zentao_cli.modules.bugs.comments import CommentWorkflow
-from zentao_cli.modules.bugs.creation import BugCreationService
+from zentao_cli.modules.bugs.creation import BugCreateService, BugCreationService
 from zentao_cli.modules.bugs.operations import BugOperations, register_bug_operations
 from zentao_cli.modules.bugs.resolution import BugResolutionService
 from zentao_cli.modules.bugs.service import BugQueryService
@@ -32,6 +32,7 @@ def create_bug_services(gateway: BugGateway, store: OperationStore) -> BugServic
             assignment=BugAssignmentService(gateway, store),
             resolution=BugResolutionService(gateway, store),
             comment=CommentWorkflow(gateway, store),
+            creation=BugCreateService(gateway, store),
         ),
         creation=BugCreationService(gateway),
     )

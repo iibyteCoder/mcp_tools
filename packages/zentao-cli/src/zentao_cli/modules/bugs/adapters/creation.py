@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping, Sequence
 from typing import Any, Final
+from urllib.parse import urlencode
 
 from zentao_cli.adapters.http import (
     JsonObject,
@@ -18,6 +20,9 @@ from zentao_cli.modules.bugs.adapters.content import select_options
 from zentao_cli.modules.bugs.constants import (
     BUG_ASSIGNEES_BY_PRODUCT_ROUTE,
     BUG_ASSIGNEES_BY_PROJECT_ROUTE,
+    BUG_CREATE_FORM_FIELDS,
+    BUG_CREATE_MULTI_FIELDS,
+    BUG_CREATE_ROUTE,
     BUG_FORM_OPTIONS_ROUTE,
     MAX_ASSIGNABLE_PEOPLE,
     MAX_FORM_OPTIONS,
@@ -28,6 +33,7 @@ from zentao_cli.modules.bugs.creation_models import (
     BugModuleOption,
     FormOption,
 )
+from zentao_cli.modules.bugs.enums import BugCreateError
 from zentao_cli.modules.catalog.models import PersonReference
 from zentao_cli.platform.operations.models import OperationError
 
@@ -39,10 +45,13 @@ _VERSIONS_FIELD: Final = "versions"
 _SEVERITIES_FIELD: Final = "severities"
 _PRIORITIES_FIELD: Final = "priorities"
 _SORT_PREFIX_LENGTH: Final = 2
+_BUILD_SELECT: Final = re.compile(
+    r"<select[^>]*name=['\"]openedBuild\[\]['\"][^>]*>(.*?)</select>", re.IGNORECASE | re.DOTALL
+)
 
 
 class LegacyBugCreationAdapter:
-    """Read the creation form from the ZenTao 12.x Legacy session."""
+    """Read the creation form and post one Bug from the ZenTao 12.x session."""
 
     def __init__(self, session: LegacySessionPort) -> None:
         self.session = session
@@ -70,6 +79,32 @@ class LegacyBugCreationAdapter:
         raise_http(response)
         return response.text
 
+    async def create_page_builds(
+        self, product_id: int, branch: str, module_id: int, project_id: int
+    ) -> tuple[str, ...]:
+        """Return the `openedBuild[]` values the real creation page offers."""
+
+        response = await self.session.http.get(
+            create_route(product_id, branch, module_id, project_id),
+            params=self.session.session_params(),
+        )
+        raise_http(response)
+        matched = _BUILD_SELECT.search(response.text)
+        if matched is None:
+            return ()
+        return tuple(option.value for option in select_options(matched.group(1)))
+
+    async def create_bug(self, payload: JsonObject) -> JsonObject:
+        product_id, branch, module_id, project_id = _route_context(payload)
+        response = await self.session.http.post(
+            create_route(product_id, branch, module_id, project_id),
+            params=self.session.session_params(),
+            content=_form_body(payload),
+            headers={"Content-Type": "application/x-www-form-urlencoded; charset=UTF-8"},
+        )
+        raise_http(response)
+        return parse_create_response(decode_json(response))
+
 
 def creation_adapter(backend: BackendPort) -> LegacyBugCreationAdapter:
     if isinstance(backend, LegacySessionBackend):
@@ -79,6 +114,60 @@ def creation_adapter(backend: BackendPort) -> LegacyBugCreationAdapter:
         "当前后端不支持 Bug 创建表单选项发现",
         details={"backend": backend.name},
     )
+
+
+def create_route(product_id: int, branch: str, module_id: int, project_id: int) -> str:
+    """The probe-confirmed creation route; the page form posts back to itself."""
+
+    return BUG_CREATE_ROUTE.format(
+        product_id=product_id, branch=branch, module_id=module_id, project_id=project_id
+    )
+
+
+def _route_context(payload: JsonObject) -> tuple[int, str, int, int]:
+    try:
+        return (
+            int(str(payload["product"])),
+            str(payload.get("branch") or ""),
+            int(str(payload.get("module") or "0")),
+            int(str(payload.get("project") or "0")),
+        )
+    except (KeyError, TypeError, ValueError) as error:
+        raise CommandError(
+            BugCreateError.INVALID_DRAFT, "创建计划缺少有效的产品/模块/项目身份"
+        ) from error
+
+
+def _form_body(payload: JsonObject) -> bytes:
+    """Serialize exactly the whitelisted form fields, in the vendor's order."""
+
+    pairs: list[tuple[str, str]] = []
+    for field in BUG_CREATE_FORM_FIELDS:
+        value = payload.get(field)
+        if value is None:
+            continue
+        text = str(value)
+        if text == "" and field in {"assignedTo", "keywords", "deadline"}:
+            continue
+        pairs.append((field, text))
+    for field, wire_name in BUG_CREATE_MULTI_FIELDS:
+        values = payload.get(field) or ()
+        for item in values:
+            pairs.append((wire_name, str(item)))
+    return urlencode(pairs, encoding="utf-8", errors="strict").encode("ascii")
+
+
+def parse_create_response(payload: Any) -> JsonObject:
+    """Accept both vendor success shapes and refuse an explicit server rejection."""
+
+    if not isinstance(payload, dict):
+        raise ApiError(BugCreateError.RESPONSE_INVALID, "创建 Bug 响应必须是 JSON 对象")
+    for key in ("status", "result"):
+        value = payload.get(key)
+        if value is not None and str(value).casefold() != "success":
+            reason = payload.get("reason") or payload.get("message") or "未知原因"
+            raise ApiError(f"创建 Bug 被服务端拒绝：{reason}")
+    return payload
 
 
 def build_form_options(data: Mapping[str, Any]) -> BugFormOptions:
@@ -166,5 +255,7 @@ __all__ = [
     "LegacyBugCreationAdapter",
     "build_assignables",
     "build_form_options",
+    "create_route",
     "creation_adapter",
+    "parse_create_response",
 ]

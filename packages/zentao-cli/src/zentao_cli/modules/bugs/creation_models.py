@@ -1,12 +1,22 @@
-"""Server-authoritative Bug creation form options."""
+"""Server-authoritative Bug creation form options, drafts, plans and results."""
 
 from __future__ import annotations
+
+from typing import Literal
 
 from pydantic import Field
 
 from zentao_cli.domain.access import DomainModel
-from zentao_cli.modules.bugs.enums import AssigneeEvidence, BugPriority, BugSeverity
+from zentao_cli.modules.bugs.enums import (
+    AssigneeEvidence,
+    BugCreateBuildSource,
+    BugCreateOutcome,
+    BugOperation,
+    BugPriority,
+    BugSeverity,
+)
 from zentao_cli.modules.catalog.models import PersonReference
+from zentao_cli.platform.operations.workflow import OperationPlan
 
 
 class FormOption(DomainModel):
@@ -53,10 +63,111 @@ class BugCreationOptions(BugFormOptions):
     defaults: BugFormDefaults
 
 
+class BugCreateDraft(DomainModel):
+    """User input before normalization; levels are the only closed range (1-4)."""
+
+    product_id: int = Field(gt=0)
+    project_id: int | None = Field(default=None, gt=0)
+    module_id: int = Field(default=0, ge=0)
+    branch: str = ""
+    title: str = Field(min_length=1)
+    steps: str = Field(min_length=1)
+    type: str = ""
+    severity: int | None = Field(default=None, ge=1, le=4)
+    priority: int | None = Field(default=None, ge=1, le=4)
+    assigned_to: str = ""
+    opened_build: tuple[str, ...] = ()
+    mailto: tuple[str, ...] = ()
+    keywords: tuple[str, ...] = ()
+    deadline: str = ""
+
+
+class BugCreatePayload(DomainModel):
+    """The exact whitelisted wire form, frozen into the plan and posted verbatim."""
+
+    product: str = Field(min_length=1)
+    project: str = "0"
+    module: str = "0"
+    branch: str
+    title: str = Field(min_length=1)
+    steps: str = Field(min_length=1)
+    type: str = Field(min_length=1)
+    severity: str = Field(min_length=1)
+    pri: str = Field(min_length=1)
+    assignedTo: str = ""
+    openedBuild: tuple[str, ...] = ()
+    mailto: tuple[str, ...] = ()
+    keywords: str = ""
+    deadline: str = ""
+    status: str = "active"
+
+
+class ExistingBug(DomainModel):
+    """One already existing Bug, as far as the create scan can see it."""
+
+    id: int = Field(gt=0)
+    title: str = ""
+    status: str = ""
+    opened_by: str = ""
+
+
+class BugCreatePrecondition(DomainModel):
+    """Frozen target state: the adopted-id boundary and same-title candidates."""
+
+    product_id: int = Field(gt=0)
+    project_id: int | None = None
+    module_id: int = Field(default=0, ge=0)
+    before_max_bug_id: int = Field(default=0, ge=0)
+    similar_bugs: tuple[ExistingBug, ...] = ()
+    assignee_evidence: AssigneeEvidence = AssigneeEvidence.UNAVAILABLE
+    # The creation page form and the field-options endpoint disagree on build
+    # lists, so the accepted `openedBuild` values are validated against the
+    # creation page and this records which source was actually used.
+    opened_build_source: BugCreateBuildSource = BugCreateBuildSource.UNVALIDATED
+
+
+class BugCreatePlan(OperationPlan):
+    """Frozen create plan: exact payload plus the state it was validated against."""
+
+    schema_version: Literal["zentao-cli.bug-create-plan/v1"] = (
+        "zentao-cli.bug-create-plan/v1"
+    )
+    operation: Literal[BugOperation.CREATE] = BugOperation.CREATE
+    payload: BugCreatePayload
+    precondition: BugCreatePrecondition
+
+
+class BugCreateFieldMismatch(DomainModel):
+    """One field whose read-back value differs from the frozen payload."""
+
+    field: str
+    expected: str
+    actual: str
+
+
+class BugCreateResult(DomainModel):
+    """Verified create outcome; only `created` and `duplicate_existing` are results."""
+
+    outcome: BugCreateOutcome
+    bug_id: int | None = None
+    adopted: bool = False
+    matched: tuple[str, ...] = ()
+    mismatched: tuple[BugCreateFieldMismatch, ...] = ()
+    opened_action_id: int | None = None
+    status: str = ""
+
+
 __all__ = [
+    "BugCreateDraft",
+    "BugCreateFieldMismatch",
+    "BugCreatePayload",
+    "BugCreatePlan",
+    "BugCreatePrecondition",
+    "BugCreateResult",
     "BugCreationOptions",
     "BugFormDefaults",
     "BugFormOptions",
     "BugModuleOption",
+    "ExistingBug",
     "FormOption",
 ]

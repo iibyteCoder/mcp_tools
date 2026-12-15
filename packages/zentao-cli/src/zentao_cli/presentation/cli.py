@@ -216,6 +216,7 @@ for command_name, renderer in {
     "qa.bug.show": bug_rendering.render_view,
     "qa.bug.export": bug_rendering.render_export,
     "qa.bug.options": bug_rendering.render_options,
+    "qa.bug.create": bug_rendering.render_create,
     "qa.bug.resolve": bug_rendering.render_resolution,
     "system.profile.list": render_profiles,
     "project.task.list": task_rendering.render_list,

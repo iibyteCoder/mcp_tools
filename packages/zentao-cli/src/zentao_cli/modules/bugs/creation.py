@@ -1,4 +1,4 @@
-"""Read-only discovery and defaults for the Bug creation form.
+"""Bug creation: read-only form discovery plus the journaled create operation.
 
 The server form endpoint is the only source of truth for modules, types,
 versions, severities, priorities and assignable accounts; the local enums only
@@ -7,76 +7,69 @@ name known values and preferred defaults, they never reject a server value.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
-from typing import Final, TypeVar
+from typing import Any, Protocol, cast
+from uuid import uuid4
 
 from zentao_cli.domain import ApiError, BackendName, CommandError
+from zentao_cli.domain.json import JsonObject, parse_json_object
 from zentao_cli.modules.bugs.constants import (
-    DEFAULT_BUG_PRIORITY,
-    DEFAULT_BUG_SEVERITY,
     DEFAULT_BUG_TYPE,
     DEFAULT_BUG_VERSION,
     MAX_ASSIGNABLE_PEOPLE,
+    MAX_CREATE_SCAN,
 )
 from zentao_cli.modules.bugs.creation_models import (
+    BugCreateDraft,
+    BugCreatePlan,
+    BugCreatePrecondition,
+    BugCreateResult,
     BugCreationOptions,
     BugFormDefaults,
-    FormOption,
+)
+from zentao_cli.modules.bugs.creation_policy import (
+    adoption_candidates,
+    build_payload,
+    capped,
+    created_bug_id,
+    existing_summary,
+    normalize_draft,
+    opened_build_source,
+    preferred,
+    preferred_priority,
+    preferred_severity,
+    resolve_defaults,
+    result_from_detail,
+    validate_against_options,
 )
 from zentao_cli.modules.bugs.enums import (
     AssigneeEvidence,
+    BugCreateOutcome,
     BugFormError,
     BugOperation,
-    BugPriority,
-    BugSeverity,
 )
-from zentao_cli.modules.bugs.ports import BugFormPort
+from zentao_cli.modules.bugs.models import BugQuery, BugScope, BugStatus, BugSummary
+from zentao_cli.modules.bugs.ports import BugFormPort, BugReadPort, BugWritePort
 from zentao_cli.modules.catalog.models import PersonReference
-from zentao_cli.platform.operations.models import OperationError
+from zentao_cli.platform.operations.models import JournalRecord, OperationError
+from zentao_cli.platform.operations.store import OperationStore
+from zentao_cli.platform.operations.workflow import OperationPipeline
 
-T = TypeVar("T")
-
-_ASSIGNEES_FIELD: Final = "assignees"
-
-
-def capped(items: Sequence[T], limit: int) -> tuple[tuple[T, ...], bool]:
-    """Bound one server-provided collection and report whether it was cut."""
-
-    if len(items) <= limit:
-        return tuple(items), False
-    return tuple(items[:limit]), True
+_ASSIGNEES_FIELD = "assignees"
 
 
-def preferred(values: Sequence[FormOption], fallback: str) -> str:
-    """Pick the documented default when the server offers it, else its first value."""
+async def assignables_with_evidence(
+    port: BugFormPort, product_id: int, project_id: int | None
+) -> tuple[tuple[PersonReference, ...], AssigneeEvidence]:
+    """An unparseable or failing people list degrades instead of aborting."""
 
-    offered = [item.value for item in values]
-    if fallback in offered:
-        return fallback
-    return offered[0] if offered else fallback
-
-
-def preferred_severity(values: Sequence[FormOption]) -> BugSeverity:
-    candidate = _level_value(values, int(DEFAULT_BUG_SEVERITY))
     try:
-        return BugSeverity(candidate)
-    except ValueError:
-        return DEFAULT_BUG_SEVERITY
-
-
-def preferred_priority(values: Sequence[FormOption]) -> BugPriority:
-    candidate = _level_value(values, int(DEFAULT_BUG_PRIORITY))
-    try:
-        return BugPriority(candidate)
-    except ValueError:
-        return DEFAULT_BUG_PRIORITY
-
-
-def _level_value(values: Sequence[FormOption], preferred_level: int) -> int:
-    offered = [int(item.value) for item in values if item.value.isdigit()]
-    if preferred_level in offered:
-        return preferred_level
-    return offered[0] if offered else preferred_level
+        people = await port.assignables(product_id, project_id)
+    except ApiError:
+        # Session expiry is an AuthenticationError, so it still surfaces.
+        return (), AssigneeEvidence.UNAVAILABLE
+    if not people:
+        return (), AssigneeEvidence.UNAVAILABLE
+    return people, AssigneeEvidence.FORM_SELECT
 
 
 class BugCreationService:
@@ -107,7 +100,9 @@ class BugCreationService:
                 details={"product_id": product_id, "project_id": project_id},
             )
         form = await self._port.form_options(product_id, project_id)
-        assignees, evidence = await self._assignables(product_id, project_id)
+        assignees, evidence = await assignables_with_evidence(
+            self._port, product_id, project_id
+        )
         people, people_cut = capped(assignees, MAX_ASSIGNABLE_PEOPLE)
         truncated = (*form.truncated, _ASSIGNEES_FIELD) if people_cut else form.truncated
         return BugCreationOptions(
@@ -129,23 +124,214 @@ class BugCreationService:
             ),
         )
 
-    async def _assignables(
-        self, product_id: int, project_id: int | None
-    ) -> tuple[tuple[PersonReference, ...], AssigneeEvidence]:
-        """An unparseable or failing people list degrades instead of aborting."""
+
+class BugCreatePort(BugFormPort, BugReadPort, BugWritePort, Protocol):
+    """Everything one creation needs: form facts, the scan and the single write."""
+
+    async def create_bug(self, payload: JsonObject) -> JsonObject: ...
+
+    async def create_page_builds(
+        self, product_id: int, branch: str, module_id: int, project_id: int
+    ) -> tuple[str, ...]: ...
+
+
+class BugCreateService:
+    """Plan, execute once and verify one Bug creation; never resends a write."""
+
+    operation = BugOperation.CREATE
+    plan_type = BugCreatePlan
+    whole_state_readback = True
+
+    def __init__(self, port: BugCreatePort, store: OperationStore) -> None:
+        self.port = port
+        self.store = store
+        self.pipeline = OperationPipeline(store)
+
+    def _supported(self) -> None:
+        if self.port.backend_name != BackendName.LEGACY:
+            raise CommandError(
+                OperationError.CAPABILITY_UNAVAILABLE,
+                "当前后端不支持创建 Bug",
+                details={
+                    "backend": self.port.backend_name,
+                    "capability": BugOperation.CREATE,
+                },
+            )
+
+    async def actor(self) -> str:
+        return (await self.port.me()).account
+
+    async def plan(self, draft: BugCreateDraft) -> BugCreatePlan:
+        self._supported()
+        normalized = normalize_draft(draft)
+        options = await self.port.form_options(
+            normalized.product_id, normalized.project_id
+        )
+        assignees, evidence = await assignables_with_evidence(
+            self.port, normalized.product_id, normalized.project_id
+        )
+        resolved = resolve_defaults(normalized, options)
+        page_builds = await self._page_builds(resolved)
+        validate_against_options(
+            resolved, options, assignees, evidence, page_builds=page_builds
+        )
+        recent = await self._recent(resolved.product_id)
+        plan = BugCreatePlan(
+            operation_id=uuid4(),
+            scope=self.store.scope,
+            actor=await self.actor(),
+            payload=build_payload(resolved),
+            precondition=BugCreatePrecondition(
+                product_id=resolved.product_id,
+                project_id=resolved.project_id,
+                module_id=resolved.module_id,
+                before_max_bug_id=max((bug.id for bug in recent), default=0),
+                similar_bugs=tuple(
+                    existing_summary(bug)
+                    for bug in recent
+                    if bug.title == resolved.title
+                ),
+                assignee_evidence=evidence,
+                opened_build_source=opened_build_source(
+                    page_builds, [item.value for item in options.versions]
+                ),
+            ),
+        )
+        self.pipeline.freeze(plan)
+        return plan
+
+    async def plan_document(self, draft: BugCreateDraft) -> JsonObject:
+        return parse_json_object((await self.plan(draft)).model_dump(mode="json"))
+
+    async def precondition(self, plan: BugCreatePlan) -> None:
+        recent = await self._recent(int(plan.payload.product))
+        fresh = [
+            bug
+            for bug in recent
+            if bug.title == plan.payload.title
+            and bug.id > plan.precondition.before_max_bug_id
+        ]
+        if fresh:
+            raise CommandError(
+                OperationError.PLAN_STALE,
+                "同标题的 Bug 在计划生成后新增，请重新生成计划",
+                details={"bug_ids": [bug.id for bug in fresh]},
+            )
+
+    async def prepare(self, plan: BugCreatePlan, record: JournalRecord) -> None:
+        # Creation has no frozen local bytes: the payload already carries them.
+        return
+
+    async def send(self, plan: BugCreatePlan, record: JournalRecord) -> None:
+        response = await self.port.create_bug(plan.payload.model_dump(mode="json"))
+        identifier = created_bug_id(response)
+        if identifier is not None:
+            # Persist the id before any read-back so a restart never resends.
+            _journal(record)["created_bug_id"] = identifier
+            self.store.save(record)
+
+    async def readback(
+        self, plan: BugCreatePlan, record: JournalRecord
+    ) -> JsonObject | None:
+        recorded = _journal(record).get("created_bug_id")
+        if isinstance(recorded, int):
+            return await self._result(plan, recorded, adopted=False)
+        recent = [
+            existing_summary(bug) for bug in await self._recent(int(plan.payload.product))
+        ]
+        candidates = adoption_candidates(recent, plan, plan.actor)
+        if len(candidates) == 1:
+            return await self._result(plan, candidates[0].id, adopted=True)
+        if len(candidates) > 1:
+            # Several new same-title Bugs: none can be adopted safely.
+            return None
+        existing = next(
+            (bug for bug in recent if bug.title == plan.payload.title), None
+        )
+        if existing is None:
+            return None
+        return BugCreateResult(
+            outcome=BugCreateOutcome.DUPLICATE_EXISTING,
+            bug_id=existing.id,
+            matched=("title",),
+            opened_action_id=None,
+            status=existing.status,
+        ).model_dump(mode="json")
+
+    async def _result(
+        self, plan: BugCreatePlan, bug_id: int, *, adopted: bool
+    ) -> JsonObject | None:
+        detail = await self.port.bug(bug_id)
+        result = result_from_detail(plan, detail, plan.actor, adopted=adopted)
+        return None if result is None else result.model_dump(mode="json")
+
+    async def _page_builds(self, draft: BugCreateDraft) -> tuple[str, ...]:
+        """The creation page form is the only vendor source of `openedBuild`."""
 
         try:
-            people = await self._port.assignables(product_id, project_id)
+            return await self.port.create_page_builds(
+                draft.product_id,
+                draft.branch,
+                draft.module_id,
+                draft.project_id or 0,
+            )
         except ApiError:
-            # Session expiry is an AuthenticationError, so it still surfaces.
-            return (), AssigneeEvidence.UNAVAILABLE
-        if not people:
-            return (), AssigneeEvidence.UNAVAILABLE
-        return people, AssigneeEvidence.FORM_SELECT
+            # An unreadable form never blocks creation: the source is recorded
+            # as unvalidated instead of rejecting a value the server may accept.
+            return ()
+
+    async def _recent(self, product_id: int) -> tuple[BugSummary, ...]:
+        query = BugQuery(
+            scope=BugScope.PRODUCT,
+            product_ids=(product_id,),
+            statuses=(BugStatus.ALL,),
+            order_by="id_desc",
+            page_size=MAX_CREATE_SCAN,
+            # Bound the scan: the product may hold thousands of Bugs and the
+            # adoption window only needs the newest page.
+            limit=MAX_CREATE_SCAN,
+        )
+        return await self.port.bugs(query)
+
+    async def apply(
+        self, plan: BugCreatePlan | JsonObject, *, confirm: int | None = None
+    ) -> JsonObject:
+        self._supported()
+        typed = plan if isinstance(plan, BugCreatePlan) else BugCreatePlan.model_validate(plan)
+        expected = int(typed.payload.product) if confirm is None else confirm
+        if expected != int(typed.payload.product):
+            raise CommandError("CONFIRMATION_MISMATCH", "确认值必须与计划的产品 ID 一致")
+        document = (
+            plan if isinstance(plan, dict) else parse_json_object(plan.model_dump(mode="json"))
+        )
+        outcome = await self.pipeline.apply(self, typed, document)
+        return outcome.result
+
+    async def verify(self, target: JournalRecord | str) -> JsonObject:
+        record = self._record(target)
+        return (await self.pipeline.verify(self, record)).result
+
+    async def resume(self, record: JournalRecord) -> JsonObject:
+        return (await self.pipeline.resume(self, record)).result
+
+    def _record(self, target: JournalRecord | str) -> JournalRecord:
+        record = self.store.read(target) if isinstance(target, str) else target
+        if record is None or record["operation"] != BugOperation.CREATE:
+            raise CommandError(OperationError.NOT_FOUND, "未找到当前范围内的创建操作")
+        return record
+
+
+def _journal(record: JournalRecord) -> dict[str, Any]:
+    """Creation keeps one recovery fact beyond the typed journal core."""
+
+    return cast("dict[str, Any]", record)
 
 
 __all__ = [
+    "BugCreatePort",
+    "BugCreateService",
     "BugCreationService",
+    "assignables_with_evidence",
     "capped",
     "preferred",
     "preferred_priority",

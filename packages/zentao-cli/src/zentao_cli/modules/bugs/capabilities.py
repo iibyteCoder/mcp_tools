@@ -3,6 +3,7 @@
 from zentao_cli.domain.access import BackendName
 from zentao_cli.domain.capabilities import OperationCapability
 from zentao_cli.modules.bugs.constants import (
+    BUG_CREATE_FORM_FIELDS,
     EVIDENCE_EXTENSION,
     MAX_EVIDENCE_BYTES,
     MAX_EVIDENCE_FILES,
@@ -18,6 +19,18 @@ CAPABILITIES = (
         operation=BugOperation.OPTIONS,
         backends=(BackendName.LEGACY,),
         limits={"server_authoritative": True, "includes": ["modules", "types", "versions"]},
+    ),
+    OperationCapability(
+        operation=BugOperation.CREATE,
+        backends=(BackendName.LEGACY,),
+        limits={
+            "single_target": True,
+            "server_authoritative": True,
+            "fields": list(BUG_CREATE_FORM_FIELDS),
+            "attachments": [EVIDENCE_EXTENSION],
+            "max_files": MAX_EVIDENCE_FILES,
+            "max_bytes": MAX_EVIDENCE_BYTES,
+        },
     ),
     OperationCapability(
         operation=BugOperation.ASSIGN,
