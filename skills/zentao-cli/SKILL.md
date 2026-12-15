@@ -5,7 +5,7 @@ description: 使用本地 zentao-cli 查询、导出、创建禅道 Bug 与查�
 
 # 禅道 CLI 操作
 
-本地导出、附件、命令输入、日报或清理时读取 [本地产物](references/local-artifacts.md)。CLI 拥有原始文件格式和刷新方法；Bug current-fact/evidence 与批次 manifest 的业务语义由对应业务 Skill 拥有。overwrite 按明确文件归属刷新，保留任意本地资产及历史附件；遇到冲突或中断恢复歧义时停止，不先删目录或备份。
+本地导出、附件、命令输入、日报或清理时读取 [本地产物](references/local-artifacts.md)。CLI 拥有原始文件格式和刷新方法。Bug current-fact/evidence 与批次 manifest 的业务语义优先遵循项目 `.dsh/skills` 中的 `resolve-defect`（缺陷生命周期/处置）与 `coordinate-work`（批次编排）；不加载这两个 kit 技能时，按本 Skill 的内联判据独立执行，行为与结果不变。overwrite 按明确文件归属刷新，保留任意本地资产及历史附件；遇到冲突或中断恢复歧义时停止，不先删目录或备份。
 
 v3 命令按“领域、单数资源、动作”组织，不保留旧版根命令别名；全局参数放在领域前。`--help` 离线可用，不读取配置或凭据。智能体只使用一次性命令。无参数只显示帮助；`debug repl` 仅供人工探索。
 
@@ -90,7 +90,7 @@ zentao-cli --profile company --json qa bug show 71482 --view raw
 - `full`：完整稳定结构化详情，不含厂商 raw。
 - `raw`：仅用于解析审计或寻找未结构化字段；源事实位于 `data.vendor`。
 
-每次新接手、返工或跨批次重新激活都先读当前 `overview`、`description` 和 `timeline`；最新测试评论或激活动作指向附件时再取附件。旧导出和原始标题不能代替当前主张。如何对照前次解决主题由 `$resolve-zentao-bug` 的[当前问题刷新门](../resolve-zentao-bug/references/current-claim-refresh.md)负责；本 Skill 只保证取得最新服务端信息和准确动作来源。
+每次新接手、返工或跨批次重新激活都先读当前 `overview`、`description` 和 `timeline`；最新测试评论或激活动作指向附件时再取附件。旧导出和原始标题不能代替当前主张。刷新判据、附件条件与对照前次解决主题的方法见[当前问题刷新门](references/claim-and-build-facts.md#当前问题刷新门)。
 
 统计“被测试同事重新激活”时必须读取 `timeline`，按动作链而不是当前状态或处理次数判断：先找到此前的开发提交/解决动作，再找到后续激活迁移，并核对操作者属于测试责任方。用户要求返工、重复评论、重新分配、任务 Attempt 增加或当前再次为 active 都不能单独证明测试重新激活。输出保留相关 action id、操作者和迁移时间，避免把业务返工误报为测试回归。
 
@@ -163,11 +163,11 @@ zentao-cli --profile company --json ops apply --plan-file .zentao/resolve-plan.j
 
 - resolution 只允许 `fixed|bydesign|duplicate|external|notrepro|postponed|willnotfix`。
 - `fixed` 必须指定字符串 `--build`；接受 Build ID、`trunk` 或唯一完整显示名。歧义时必须改用 ID，禁止模糊猜测。
-- 产品 Build 选择消费 `$resolve-zentao-bug` 的交付事实；CLI 只解析准确 ID、trunk 或唯一完整显示名。
+- 产品 Build 的候选与交付事实只来自版本目录或 inspect 的 `allowed_builds`，不用 Raw 或显示名猜测；判据与失败处理见 [Build 选择](references/claim-and-build-facts.md#build-选择)。
 - `duplicate` 必须指定 `--duplicate-bug`。
 - `inspect` 和 `plan` 绝不发送 POST。
 - 写入必须有覆盖当前业务动作、具体 Bug ID 和内容的用户授权；本会话已有明确授权继续有效，不重复确认。`ops apply --plan-file` 校验服务器、账号、目标和前置条件。`--execute` 是生成同一计划并执行的便捷入口，授权边界相同。
-- 多 Bug 写入消费 `$coordinate-codex-batch` 的 [准确集合与审查结果](../coordinate-codex-batch/references/batch-scope-and-closure.md#提交前审查)；CLI 逐字段检查本次 payload 在现有授权内，变化超出授权时返回所有者重新审查。
+- 多 Bug 写入必须按准确 ID 集合逐项授权并给出 closure；CLI 逐字段检查本次 payload 在现有授权内，变化超出授权时返回所有者重新审查。判据见 [多 Bug 写入集合与审查](references/batch-scope-and-note-contract.md#多-bug-写入集合与审查)。
 - apply 前逐字核对冻结的 `plan.payload`，中文 `comment` 必须与获批文本完全一致；出现替换字符或乱码时停止，不发送 POST。
 - apply 仅向 `bug-resolve-{id}.json` 提交 UTF-8 白名单字段，随后回读验证状态、解决方案、版本、人员、Resolved 历史和备注原文；同时比较写前写后的其他业务字段与 action history，记录服务器自动产生的伴随变化（如测试任务关联字段）。备注不一致返回 `WRITE_VERIFICATION_FAILED`。出现未预期的伴随变化时先核实其来源与影响，再继续后续 Bug；不能把白名单请求字段误当作服务端全部副作用。
 - POST 超时后先回读，绝不盲目重试；相同目标已解决返回幂等成功，状态或目标冲突则拒绝。
@@ -204,7 +204,7 @@ zentao-cli --profile company --json ops apply --plan-file .zentao/bug-create-pla
 
 用户要求“备注到这个 Bug”即授权对明确目标追加该次工作结论和相关证据，不需要再次询问。只备注时不能用 resolve 代替。
 
-备注内容消费 `$resolve-zentao-bug` 的 [测试可读说明](../resolve-zentao-bug/references/zentao-disposition-guide.md#面向测试人员的备注合同)；本工具维护 UTF-8 正文、字段与图片格式。
+备注面向测试人员，须写清结论、证据、影响面和下一步；合同见 [面向测试人员的备注合同](references/batch-scope-and-note-contract.md#面向测试人员的备注合同)。本工具维护 UTF-8 正文、字段与图片格式。
 
 ```powershell
 zentao-cli --profile company --json system capability list
