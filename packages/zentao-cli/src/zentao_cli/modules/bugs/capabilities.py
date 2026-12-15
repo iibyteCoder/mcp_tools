@@ -18,7 +18,19 @@ CAPABILITIES = (
     OperationCapability(
         operation=BugOperation.OPTIONS,
         backends=(BackendName.LEGACY,),
-        limits={"server_authoritative": True, "includes": ["modules", "types", "versions"]},
+        # Keyed to the real `qa bug options` payload: the command also returns
+        # severities, priorities and assignees, not just the module/type/build tree.
+        limits={
+            "server_authoritative": True,
+            "includes": [
+                "modules",
+                "types",
+                "versions",
+                "severities",
+                "priorities",
+                "assignees",
+            ],
+        },
     ),
     OperationCapability(
         operation=BugOperation.CREATE,

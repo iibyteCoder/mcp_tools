@@ -53,7 +53,20 @@ def map_error(error: Exception) -> CommandError:
         return CommandError("NETWORK_ERROR", sanitize_text(str(error)), retryable=True, exit_code=4)
     if isinstance(error, ZentaoError):
         return CommandError("ZENTAO_ERROR", sanitize_text(str(error)), exit_code=error.exit_code)
+    if isinstance(error, BaseExceptionGroup):
+        # Python 3.11 TaskGroup raises an ExceptionGroup; the CLI cares about the
+        # underlying failure, not the wrapper, so map its first leaf exception.
+        return map_error(_first_leaf(error))
     return CommandError("INTERNAL_ERROR", "CLI 内部错误", details={"type": type(error).__name__})
+
+
+def _first_leaf(group: BaseExceptionGroup[BaseException]) -> Exception:
+    current: BaseException = group
+    while isinstance(current, BaseExceptionGroup):
+        current = current.exceptions[0]
+    if isinstance(current, Exception):
+        return current
+    return RuntimeError(f"unhandled base exception: {type(current).__name__}")
 
 
 __all__ = ["map_error"]

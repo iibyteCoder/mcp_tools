@@ -16,12 +16,14 @@ class Gateway:
 
     def __init__(self):
         self.writes = 0
+        self.reads = 0
         self.title = "Bug"
 
     async def me(self):
         return IdentitySummary(account="alice", display_name="Alice")
 
     async def bug(self, bug_id):
+        self.reads += 1
         return build_bug_detail(
             {
                 "bug": {
@@ -113,3 +115,34 @@ async def test_old_resolution_recovery_rejects_wrong_target_or_unsubmitted_recor
         "WRITE_OUTCOME_UNKNOWN" if submitted else "OPERATION_NOT_SUBMITTED"
     )
     assert gateway.writes == 1
+
+
+async def test_legacy_record_without_schema_version_is_unsupported(tmp_path):
+    gateway = Gateway()
+    store = OperationStore(tmp_path, "s")
+    handler = BugResolutionService(gateway, store)
+    intent = ResolveIntent(
+        bug_id=7, mode="plan", resolution="fixed", build="trunk", comment="修复"
+    )
+    plan = await handler.plan(intent)
+    record = store.read(str(plan["operation_id"]))
+    assert record is not None
+    # Emulate a pre-v3 journal: the frozen document carries no schema_version.
+    record["plan"].pop("schema_version")
+    record["steps"] = {"submit": {"state": "unknown"}}
+    record["state"] = "unknown"
+    store.save(record)
+    reads_before = gateway.reads
+
+    with pytest.raises(CommandError) as verified:
+        await handler.verify(record)
+    assert verified.value.code == "UNSUPPORTED_RECORD"
+    assert verified.value.details["operation_id"] == record["operation_id"]
+
+    with pytest.raises(CommandError) as resumed:
+        await handler.resume(record)
+    assert resumed.value.code == "UNSUPPORTED_RECORD"
+
+    # The guard runs before any read-back or resend.
+    assert gateway.writes == 0
+    assert gateway.reads == reads_before
