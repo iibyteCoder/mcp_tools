@@ -201,10 +201,12 @@ zentao-cli --profile company --json ops apply --plan-file .zentao\bug-create-pla
 
 创建语义：
 
-- 计划冻结白名单载荷与前置状态（产品、项目、模块、`before_max_bug_id`、同标题候选、影响版本来源）；每次重新生成计划都是新的业务意图，同一计划重复执行只做核验、不重写。
+- 计划冻结白名单载荷与前置状态（产品、项目、模块、`before_max_bug_id`、`existing_bugs` 同标题候选、影响版本来源）；每次重新生成计划都是新的业务意图，同一计划重复执行只做核验、不重写。
 - `openedBuild` 只以创建页表单为准；创建页不可读时依次降级为字段选项 `field-options` 或 `unvalidated`，不拿上游字段端点的少量选项误拒表单合法值。`branch` 仍按服务端版本选项校验。
-- 回读只有三种结论：`created`（本次新建）、`duplicate_existing`（同名 Bug 已存在，返回既有 ID）、`unknown`（无法证明，命令以稳定错误失败，不重发）。三态用于回读归类，不会阻止提交同标题 Bug；计划会把同名候选冻结进前置状态供人工核对。
-- POST 超时或结果不确定时先回读产品最近 Bug：仅当「标题相同 + 打开者是当前账号 + ID 大于冻结的 `before_max_bug_id`」恰好命中 1 条才认领为 `created`（`adopted: true`）；多条候选或无法唯一定位时返回 `WRITE_OUTCOME_UNKNOWN`，绝不自动重发。执行前若出现新的同标题候选，计划返回 `PLAN_STALE`，需重新生成。
+- 回读结果有三种：`created`（本次新建）、`duplicate_existing`（同名 Bug 已存在，返回既有 ID）、`unknown`（无法证明，命令以稳定错误失败，不重发）。
+- 执行前是客户端前置幂等闸门：先按产品最近 Bug 列表（有界扫描最近 50 条）做标题归一化精确匹配（含已关闭/已解决），已有同名 Bug 时**不上传附件、不发 POST**，返回 `outcome=duplicate_existing`、`bug_id`=既有 ID、`matched=["title"]`、`existing=true`；计划生成后才出现的同标题 Bug 同样在执行时被拦下，不会写入第二份。
+- POST 超时或结果不确定时先回读产品最近 Bug：仅当「标题相同 + 打开者是当前账号 + ID 大于冻结的 `before_max_bug_id`」恰好命中 1 条才认领为 `created`（`adopted: true`）；多条候选或无法唯一定位时返回 `WRITE_OUTCOME_UNKNOWN`，绝不自动重发。
+- 无法确认是否已有同标题 Bug（产品列表读取失败且重试一次仍失败）时返回 `PRECONDITION_FAILED` 且不创建；认证失败仍按认证错误上报。
 - 图片仅 PNG：单张 ≤ 10 MiB、最多 10 张；计划冻结每张的路径、字节数和 SHA-256，执行时字节变化即拒绝。图片先逐张上传再提交同一表单；上传未成功则不创建（`OPERATION_NOT_SUBMITTED`）。回读同时校验图片文件 ID 出现在附件中，且 `file-read-{id}.png` 出现在步骤正文。
 - 标题必须单行且 ≤ 255 字符，步骤 ≤ 20 000 字符，截止日期为 ISO 日期（`YYYY-MM-DD`）；`--opened-build`、`--mailto`、`--keywords` 支持逗号或空格分隔并去重（上限 5/5/10）。
 - 类型、模块、等级、指派账号不在服务端选项内时分别返回 `TYPE_NOT_AVAILABLE`、`MODULE_NOT_IN_TREE`、`LEVEL_NOT_AVAILABLE`、`ASSIGNEE_NOT_AVAILABLE`。

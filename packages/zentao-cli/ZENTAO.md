@@ -62,7 +62,7 @@ Bug assign 复用通用冻结变更工作流：计划固定服务器范围、当
 
 创建表单是唯一权威来源：字段选项端点提供模块、类型、严重度、优先级与版本；可指派账号来自人员 `select`（HTML）；`openedBuild` 只认创建页表单。类型集合保持开放，服务端返回的 `suggest` 等值不会被本地枚举拒绝；人员端点失败降级为 `assignee_evidence=unavailable`，创建页不可读时依次降级为 `field-options` 或 `unvalidated`，都不阻断创建。
 
-计划 schema 为 `zentao-cli.bug-create-plan/v1`，冻结白名单载荷（`status=active`，有图片时补 `uid` 与 `files[]`，不发送 `os/browser/story/task`）、`before_max_bug_id`、同标题候选、指派证据和图片 SHA-256。回读只允许三种结论：`created`、`duplicate_existing`、`unknown`（命令以稳定错误失败）；POST 超时后仅在「标题相同 + 打开者是计划账号 + ID 大于冻结边界」恰好 1 条时认领，否则返回 `WRITE_OUTCOME_UNKNOWN` 且绝不重发；出现新的同标题候选时计划返回 `PLAN_STALE`。
+计划 schema 为 `zentao-cli.bug-create-plan/v1`，冻结白名单载荷（`status=active`，有图片时补 `uid` 与 `files[]`，不发送 `os/browser/story/task`）、`before_max_bug_id`、`existing_bugs` 同标题候选、指派证据和图片 SHA-256。执行前是客户端前置幂等闸门：按产品最近 Bug 列表（有界扫描最近 50 条）做标题归一化精确匹配（含已关闭/已解决），命中同名时**不上传附件、不发 POST**，返回 `outcome=duplicate_existing`、既有 `bug_id`、`matched=["title"]`、`existing=true`；计划后才出现的同标题 Bug 同样在执行时被拦。无法确认列表（读取失败且重试一次仍失败）时返回 `PRECONDITION_FAILED` 且不创建，认证失败仍按认证错误上报。回读结论为 `created`、`duplicate_existing`、`unknown`（命令以稳定错误失败）；POST 超时后仅在「标题相同 + 打开者是计划账号 + ID 大于冻结边界」恰好 1 条时认领，否则返回 `WRITE_OUTCOME_UNKNOWN` 且绝不重发。
 
 图片仅 PNG、单张 ≤ 10 MiB、最多 10 张；先逐张上传再提交同一表单，上传失败返回 `OPERATION_NOT_SUBMITTED` 且不创建；回读同时校验附件 ID 与步骤内 `file-read-{id}.png` 引用。
 

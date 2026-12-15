@@ -194,7 +194,8 @@ zentao-cli --profile company --json ops apply --plan-file .zentao/bug-create-pla
 - 表单是唯一权威：类型、模块、严重度、优先级、影响版本和可指派账号以 `qa bug options` 与创建页为准，不用本地枚举拒绝服务端合法值（如 `suggest`）。人员端点不可用时 `assignee_evidence=unavailable`，不据此拦 `--assigned-to`。
 - 默认零 POST；`--execute` 或 `ops apply` 按同一计划只提交一次。`--steps` 与 `--steps-file` 必须二选一，`--plan-out` 不覆盖已有文件。
 - 回读三态：`created`（含超时后按“标题相同 + 当前账号 + ID 大于冻结边界”恰 1 条认领）、`duplicate_existing`（返回既有同名 Bug）、无法证明时稳定错误。不得重发；先 `ops verify` 只读核验。
-- 执行前出现新的同标题候选返回 `PLAN_STALE`，重新生成计划；每次新计划都是新的业务意图，不能拿它掩盖尚未查清的结果。
+- 执行前是客户端前置幂等闸门：按产品最近 Bug 列表（有界扫描最近 50 条）做标题归一化精确匹配（含已关闭/已解决），已有同名时**不上传附件、不发 POST**，返回 `outcome=duplicate_existing`、既有 `bug_id`、`matched=["title"]`、`existing=true`；计划后才出现的同标题 Bug 同样被拦。无法读取列表（重试一次仍失败）返回 `PRECONDITION_FAILED` 且不创建；认证失败按认证错误上报。
+- 每次新计划都是新的业务意图，不能拿它掩盖尚未查清的结果。
 - 影响版本只以创建页表单为准；创建页不可读时降级为 `field-options` 或 `unvalidated`，不因上游字段端点的少量选项误拒。
 - 图片仅 PNG、单张 ≤ 10 MiB、最多 10 张；计划冻结 SHA-256，上传未成功则不创建。
 - 仅 Legacy 后端。不支持批量创建、`edit/close/activate` 等生命周期写入、REST 写和非 PNG 附件；旧版操作记录不再核验（`UNSUPPORTED_RECORD`），需重新生成计划。

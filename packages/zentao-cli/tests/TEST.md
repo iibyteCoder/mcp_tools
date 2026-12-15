@@ -2,25 +2,28 @@
 
 ## 3.2 Bug 创建能力验收（2026-12-15）
 
-- 新增覆盖（51 项）：`test_bug_options.py` 的表单选项解析与默认值、双信封响应、人员降级、GET-only 与 CLI 契约；`test_bug_creation_plan.py` 的零写计划、服务端权威校验、`openedBuild` 创建页来源与降级、标题/日期归一；`test_bug_creation_apply.py` 的单次写入、三态回读、超时认领恰 1 条、重复 apply 不重写、计划过期；`test_bug_creation_images.py` 的 PNG 上限与 SHA-256 冻结、上传失败不创建、提交载荷 `uid/files[]`、回读附件与步骤内嵌双条件。
-- 自动化只在 MockTransport 上运行，测试目录不向真实禅道发送 POST；真实创建验收在本批后续阶段单独执行，不以测试通过代替。
+- 新增覆盖（60 项，`pytest --collect-only` 实测 18 + 15 + 9 + 9 + 9）：`test_bug_options.py` 的表单选项解析与默认值、双信封响应、人员降级、GET-only 与 CLI 契约；`test_bug_creation_plan.py` 的零写计划、服务端权威校验、`openedBuild` 创建页来源与降级、标题/日期归一、`existing_bugs` 边界；`test_bug_creation_apply.py` 的单次写入、三态回读、超时认领恰 1 条、重复 apply 不重写；`test_bug_creation_idempotency.py` 的客户端前置幂等闸门（同名含已关闭与空白归一 → `duplicate_existing` 零上传零 POST、计划后新增同名仍被拦、产品列表读取失败 → `PRECONDITION_FAILED` 不创建、瞬时失败重试一次、唯一标题正常创建）；`test_bug_creation_images.py` 的 PNG 上限与 SHA-256 冻结、上传失败不创建、提交载荷 `uid/files[]`、回读附件与步骤内嵌双条件。
+- 自动化只在 MockTransport 上运行，测试目录不向真实禅道发送 POST；真实创建验收见下方结论，不以测试通过代替。
 
-本批实测（源码态，全局安装仍为 3.1.0）：
+本批实测（源码态运行 `python -m zentao_cli`）：
 
 ```text
 cwd=packages/zentao-cli: uv run python -m pytest -q -m "not live"
-    328 passed, 7 deselected in 109.94s
+    337 passed, 7 deselected in 60.58s
 仓库根:                  uv run python -m pytest tests -q
-    6 passed in 0.06s
+    6 passed in 0.03s
 uv run ruff check packages/zentao-cli/src
     All checks passed
 uv run python -m mypy --python-version 3.11 packages/zentao-cli/src
     Success: no issues found in 129 source files
+zentao-cli --version
+    zentao-cli, version 3.2.0
 ```
 
-- 真实只读验证（2026-12-15，`company` 配置）：`qa bug options --product-id 62 --project-id 369` 退出码 0，返回 modules=33、types=10（含 `suggest`）、versions=2、severities=4、priorities=4、assignees=9、`assignee_evidence=form-select`、`truncated=[]`，服务器默认 `codeerror/trunk/3/3`；`qa bug create` 计划模式退出码 0，生成 `zentao-cli.bug-create-plan/v1`，`payload.status=active`、`precondition.before_max_bug_id=74304`、`opened_build_source=form-options`、`assignee_evidence=form-select`，全程只读（表单选项、人员、创建页表单与产品 Bug 列表），未提交写请求。
-- 版本一致性：`pyproject.toml` 为 3.2.0；运行中 `__version__` 仍由 `src/zentao_cli/version.py` 提供，本单元不改代码，`zentao-cli --version` 仍输出 3.1.0，需在代码单元同步该常量后复验。
-- 观察项（不计入本单元结论）：当前环境 ruff 0.15.2 下 `ruff format --check src tests` 报 26 个既有文件待格式化（src 19、tests 7），与本次文档改动无关；3.2 门禁未包含格式检查。
+- 真实只读验证（2026-12-15，`company` 配置）：`qa bug options --product-id 62 --project-id 369` 退出码 0，返回 modules=33、types=10（含 `suggest`）、versions=2、severities=4、priorities=4、assignees=9、`assignee_evidence=form-select`、`truncated=[]`，服务器默认 `codeerror/trunk/3/3`；`qa bug create` 计划模式退出码 0，生成 `zentao-cli.bug-create-plan/v1`，`payload.status=active`、`opened_build_source=form-options`、`assignee_evidence=form-select`，`precondition.before_max_bug_id` 记录计划时点产品最大 Bug ID（随产品新增变化，验收后为 74502），全程只读（表单选项、人员、创建页表单与产品 Bug 列表），未提交写请求。
+- 真实验收（2026-12-15，产品 62 / 项目 369）：`qa bug create --execute` 创建 Bug 74501，回读 `created` 且 title/product/project/module/type/severity/pri/assignedTo/openedBuild 逐项匹配，状态 active；当时的重复提交又创建了 74502，即服务端去重不可依赖的缺陷现场。客户端前置幂等闸门上线后，同标题再次提交返回 `duplicate_existing`、`bug_id=74502`、`existing=true`、`matched=["title"]`，未产生新 Bug（产品内无 74503）；零上传/零 POST 由 `test_bug_creation_idempotency.py`（`writes=0`、`uploads=0`）与只读 plan 探针（GET 4 / POST 0）共同佐证。两条 Bug 均已 `bydesign` resolve 清理，回读列表仅这两条且状态均为 resolved。
+- 版本一致性：`pyproject.toml` 与 `src/zentao_cli/version.py` 均为 3.2.0，`--version` 输出 3.2.0。
+- 观察项（不计入门禁结论）：当前环境 ruff 0.15.2 下 `ruff format --check src tests` 仍报 26 个既有文件待格式化（src 19、tests 7）；3.2 门禁不包含格式检查。
 - 已知限制：REST v1 无 `bug.options`/`bug.create`；批量创建、生命周期写入（edit/close/activate）、通用 POST、非 PNG 附件未实现。
 
 ## 3.1 模块化 CLI 验收（2026-09-22）
