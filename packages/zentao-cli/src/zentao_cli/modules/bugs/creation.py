@@ -7,6 +7,8 @@ name known values and preferred defaults, they never reject a server value.
 
 from __future__ import annotations
 
+import hashlib
+from pathlib import Path
 from typing import Any, Protocol, cast
 from uuid import uuid4
 
@@ -15,8 +17,12 @@ from zentao_cli.domain.json import JsonObject, parse_json_object
 from zentao_cli.modules.bugs.constants import (
     DEFAULT_BUG_TYPE,
     DEFAULT_BUG_VERSION,
+    EVIDENCE_EXTENSION,
     MAX_ASSIGNABLE_PEOPLE,
     MAX_CREATE_SCAN,
+    MAX_EVIDENCE_BYTES,
+    MAX_EVIDENCE_FILES,
+    PNG_SIGNATURE,
 )
 from zentao_cli.modules.bugs.creation_models import (
     BugCreateDraft,
@@ -43,15 +49,24 @@ from zentao_cli.modules.bugs.creation_policy import (
 )
 from zentao_cli.modules.bugs.enums import (
     AssigneeEvidence,
+    BugCreateError,
     BugCreateOutcome,
     BugFormError,
     BugOperation,
 )
-from zentao_cli.modules.bugs.models import BugQuery, BugScope, BugStatus, BugSummary
+from zentao_cli.modules.bugs.models import (
+    BugDetail,
+    BugQuery,
+    BugScope,
+    BugStatus,
+    BugSummary,
+)
+from zentao_cli.modules.bugs.mutation_models import EvidenceFile
 from zentao_cli.modules.bugs.ports import BugFormPort, BugReadPort, BugWritePort
 from zentao_cli.modules.catalog.models import PersonReference
 from zentao_cli.platform.operations.models import JournalRecord, OperationError
 from zentao_cli.platform.operations.store import OperationStore
+from zentao_cli.platform.operations.uploads import UploadStepRunner
 from zentao_cli.platform.operations.workflow import OperationPipeline
 
 _ASSIGNEES_FIELD = "assignees"
@@ -146,6 +161,8 @@ class BugCreateService:
         self.port = port
         self.store = store
         self.pipeline = OperationPipeline(store)
+        self.uploads = UploadStepRunner(store)
+        self._album_uid: str | None = None
 
     def _supported(self) -> None:
         if self.port.backend_name != BackendName.LEGACY:
@@ -161,7 +178,9 @@ class BugCreateService:
     async def actor(self) -> str:
         return (await self.port.me()).account
 
-    async def plan(self, draft: BugCreateDraft) -> BugCreatePlan:
+    async def plan(
+        self, draft: BugCreateDraft, images: tuple[Path, ...] = ()
+    ) -> BugCreatePlan:
         self._supported()
         normalized = normalize_draft(draft)
         options = await self.port.form_options(
@@ -195,13 +214,17 @@ class BugCreateService:
                 opened_build_source=opened_build_source(
                     page_builds, [item.value for item in options.versions]
                 ),
+                evidence=self._evidence_files(images),
             ),
         )
         self.pipeline.freeze(plan)
         return plan
 
-    async def plan_document(self, draft: BugCreateDraft) -> JsonObject:
-        return parse_json_object((await self.plan(draft)).model_dump(mode="json"))
+    async def plan_document(
+        self, draft: BugCreateDraft, images: tuple[Path, ...] = ()
+    ) -> JsonObject:
+        plan = await self.plan(draft, images)
+        return parse_json_object(plan.model_dump(mode="json"))
 
     async def precondition(self, plan: BugCreatePlan) -> None:
         recent = await self._recent(int(plan.payload.product))
@@ -219,11 +242,57 @@ class BugCreateService:
             )
 
     async def prepare(self, plan: BugCreatePlan, record: JournalRecord) -> None:
-        # Creation has no frozen local bytes: the payload already carries them.
-        return
+        self._album_uid = None
+        files = plan.precondition.evidence
+        if not files:
+            return
+        contents: list[tuple[str, bytes]] = []
+        for item in files:
+            path = Path(item.path)
+            if not path.is_file() or path.stat().st_size != item.size:
+                raise CommandError(OperationError.INPUT_CHANGED, "计划中的图片文件已变化")
+            content = path.read_bytes()
+            if hashlib.sha256(content).hexdigest() != item.sha256:
+                raise CommandError(OperationError.INPUT_CHANGED, "计划中的图片内容已变化")
+            contents.append((item.name, content))
+        record["uploaded"] = []
+        try:
+            self._album_uid = await self.uploads.run(record, contents, self._upload)
+        except CommandError as error:
+            # Nothing was submitted yet: the plan stays valid for a retry.
+            raise CommandError(
+                OperationError.NOT_SUBMITTED,
+                "图片上传未成功；未创建 Bug",
+                details={
+                    "operation_id": record["operation_id"],
+                    "upload_error": str(error.message),
+                    "reason": error.details,
+                    "comment_submitted": False,
+                    "bug_created": False,
+                    "recovery": "plan",
+                },
+            ) from None
+
+    async def _upload(self, name: str, content: bytes, uid: str) -> JsonObject:
+        return await self.port.upload_image(name, content, uid)
 
     async def send(self, plan: BugCreatePlan, record: JournalRecord) -> None:
-        response = await self.port.create_bug(plan.payload.model_dump(mode="json"))
+        document = plan.payload.model_dump(mode="json")
+        files = plan.precondition.evidence
+        if files:
+            uid = self._album_uid
+            if uid is None:
+                raise CommandError(
+                    OperationError.INVALID_RECORD, "缺少本次上传会话，不能创建 Bug"
+                )
+            uploaded = [item["id"] for item in record.get("uploaded", [])]
+            if len(uploaded) != len(files):
+                raise CommandError(
+                    OperationError.INVALID_RECORD, "已上传图片数量与计划不一致"
+                )
+            document["uid"] = uid
+            document["images"] = uploaded
+        response = await self.port.create_bug(document)
         identifier = created_bug_id(response)
         if identifier is not None:
             # Persist the id before any read-back so a restart never resends.
@@ -233,15 +302,18 @@ class BugCreateService:
     async def readback(
         self, plan: BugCreatePlan, record: JournalRecord
     ) -> JsonObject | None:
+        uploaded = _uploaded_ids(record)
         recorded = _journal(record).get("created_bug_id")
         if isinstance(recorded, int):
-            return await self._result(plan, recorded, adopted=False)
+            return await self._result(plan, recorded, adopted=False, uploaded=uploaded)
         recent = [
             existing_summary(bug) for bug in await self._recent(int(plan.payload.product))
         ]
         candidates = adoption_candidates(recent, plan, plan.actor)
         if len(candidates) == 1:
-            return await self._result(plan, candidates[0].id, adopted=True)
+            return await self._result(
+                plan, candidates[0].id, adopted=True, uploaded=uploaded
+            )
         if len(candidates) > 1:
             # Several new same-title Bugs: none can be adopted safely.
             return None
@@ -259,11 +331,21 @@ class BugCreateService:
         ).model_dump(mode="json")
 
     async def _result(
-        self, plan: BugCreatePlan, bug_id: int, *, adopted: bool
+        self,
+        plan: BugCreatePlan,
+        bug_id: int,
+        *,
+        adopted: bool,
+        uploaded: tuple[int, ...],
     ) -> JsonObject | None:
         detail = await self.port.bug(bug_id)
         result = result_from_detail(plan, detail, plan.actor, adopted=adopted)
-        return None if result is None else result.model_dump(mode="json")
+        if result is None:
+            return None
+        if not _images_verified(plan, detail, uploaded):
+            return None
+        return result.model_dump(mode="json")
+
 
     async def _page_builds(self, draft: BugCreateDraft) -> tuple[str, ...]:
         """The creation page form is the only vendor source of `openedBuild`."""
@@ -279,6 +361,46 @@ class BugCreateService:
             # An unreadable form never blocks creation: the source is recorded
             # as unvalidated instead of rejecting a value the server may accept.
             return ()
+
+    def _evidence_files(self, images: tuple[Path, ...]) -> tuple[EvidenceFile, ...]:
+        """Freeze the image bytes' identity now so apply can never upload others."""
+
+        if not images:
+            return ()
+        if len(images) > MAX_EVIDENCE_FILES:
+            raise CommandError(
+                BugCreateError.INVALID_DRAFT,
+                f"最多支持 {MAX_EVIDENCE_FILES} 张 PNG 图片",
+                details={"count": len(images), "max": MAX_EVIDENCE_FILES},
+            )
+        files: list[EvidenceFile] = []
+        for path in images:
+            resolved = path.expanduser().resolve()
+            if not resolved.is_file() or not 0 < resolved.stat().st_size <= MAX_EVIDENCE_BYTES:
+                raise CommandError(
+                    BugCreateError.INVALID_DRAFT,
+                    "图片文件不存在或超过 10 MiB",
+                    details={"path": str(resolved)},
+                )
+            content = resolved.read_bytes()
+            if (
+                resolved.suffix.lower() != f".{EVIDENCE_EXTENSION}"
+                or not content.startswith(PNG_SIGNATURE)
+            ):
+                raise CommandError(
+                    BugCreateError.INVALID_DRAFT,
+                    "当前仅支持 PNG 图片",
+                    details={"path": str(resolved)},
+                )
+            files.append(
+                EvidenceFile(
+                    path=str(resolved),
+                    name=resolved.name,
+                    size=len(content),
+                    sha256=hashlib.sha256(content).hexdigest(),
+                )
+            )
+        return tuple(files)
 
     async def _recent(self, product_id: int) -> tuple[BugSummary, ...]:
         query = BugQuery(
@@ -325,6 +447,25 @@ def _journal(record: JournalRecord) -> dict[str, Any]:
     """Creation keeps one recovery fact beyond the typed journal core."""
 
     return cast("dict[str, Any]", record)
+
+
+def _uploaded_ids(record: JournalRecord) -> tuple[int, ...]:
+    return tuple(int(item["id"]) for item in record.get("uploaded", []))
+
+
+def _images_verified(
+    plan: BugCreatePlan, detail: BugDetail, uploaded: tuple[int, ...]
+) -> bool:
+    """Every frozen image must be attached and referenced inside the steps."""
+
+    if not plan.precondition.evidence:
+        return True
+    if len(uploaded) != len(plan.precondition.evidence):
+        return False
+    attached = {item.id for item in detail.attachments}
+    if not set(uploaded) <= attached:
+        return False
+    return all(f"file-read-{file_id}.png" in detail.steps for file_id in uploaded)
 
 
 __all__ = [

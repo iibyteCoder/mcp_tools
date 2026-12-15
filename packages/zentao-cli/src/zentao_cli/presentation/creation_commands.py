@@ -48,6 +48,13 @@ def register_creation(bugs_group: click.Group) -> None:
     @click.option("--mailto", multiple=True)
     @click.option("--keywords")
     @click.option("--deadline")
+    @click.option(
+        "--image",
+        "images",
+        multiple=True,
+        type=click.Path(exists=True, dir_okay=False, path_type=Path),
+        help="PNG screenshot to embed in the steps (repeatable).",
+    )
     @click.option("--plan-out", type=click.Path(dir_okay=False, path_type=Path))
     @click.option("--execute", "execute_mode", is_flag=True, help="Submit the frozen plan.")
     @click.pass_obj
@@ -68,6 +75,7 @@ def register_creation(bugs_group: click.Group) -> None:
         mailto: tuple[str, ...],
         keywords: str | None,
         deadline: str | None,
+        images: tuple[Path, ...],
         plan_out: Path | None,
         execute_mode: bool,
     ) -> None:
@@ -100,7 +108,7 @@ def register_creation(bugs_group: click.Group) -> None:
         )
 
         async def run(app: ZentaoApplication) -> OperationResult:
-            plan = await app.bug_ops.creation.plan_document(draft)
+            plan = await app.bug_ops.creation.plan_document(draft, images)
             if plan_out is not None:
                 write_json_atomic(plan_out, plan)
             if execute_mode:

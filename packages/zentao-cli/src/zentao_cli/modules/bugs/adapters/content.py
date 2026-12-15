@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import re
-from html import unescape
+from collections.abc import Sequence
+from html import escape, unescape
 from html.parser import HTMLParser
 from typing import NamedTuple
 
@@ -159,4 +160,39 @@ def html_to_markdown(content: str, attachment_dir: str = "attachments") -> str:
     return f"{result}\n" if result else ""
 
 
-__all__ = ["SelectOption", "file_references", "html_to_markdown", "html_to_text", "select_options"]
+def web_root(base_path: str) -> str:
+    """Site prefix used in stored image URLs (ZenTao serves `/zentao/file-read-N.png`)."""
+
+    return base_path.rstrip("/")
+
+
+def image_paragraphs(image_ids: Sequence[int], root: str) -> str:
+    """One standalone paragraph per uploaded image, as the comment path already did."""
+
+    return "".join(
+        f'<p><img src="{root}/file-read-{file_id}.png" /></p>' for file_id in image_ids
+    )
+
+
+def render_html_with_images(text: str, image_ids: Sequence[int], root: str) -> str:
+    """Plain text as `<p>` lines plus one image paragraph per uploaded file.
+
+    Shared by the comment and Bug-creation paths so both post byte-identical
+    rich text; keep this the single definition of that wire format.
+    """
+
+    rendered = "".join(f"<p>{escape(line)}</p>" for line in text.split("\n"))
+    return rendered + image_paragraphs(image_ids, root)
+
+
+__all__ = [
+    "SelectOption",
+    "file_references",
+    "html_to_markdown",
+    "html_to_text",
+    "image_file_ids",
+    "image_paragraphs",
+    "render_html_with_images",
+    "select_options",
+    "web_root",
+]

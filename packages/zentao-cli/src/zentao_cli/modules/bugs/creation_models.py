@@ -7,6 +7,7 @@ from typing import Literal
 from pydantic import Field
 
 from zentao_cli.domain.access import DomainModel
+from zentao_cli.modules.bugs.constants import MAX_EVIDENCE_FILES
 from zentao_cli.modules.bugs.enums import (
     AssigneeEvidence,
     BugCreateBuildSource,
@@ -15,6 +16,7 @@ from zentao_cli.modules.bugs.enums import (
     BugPriority,
     BugSeverity,
 )
+from zentao_cli.modules.bugs.mutation_models import EvidenceFile
 from zentao_cli.modules.catalog.models import PersonReference
 from zentao_cli.platform.operations.workflow import OperationPlan
 
@@ -120,6 +122,10 @@ class BugCreatePrecondition(DomainModel):
     before_max_bug_id: int = Field(default=0, ge=0)
     similar_bugs: tuple[ExistingBug, ...] = ()
     assignee_evidence: AssigneeEvidence = AssigneeEvidence.UNAVAILABLE
+    # Frozen at plan time so a later apply can never upload different bytes.
+    evidence: tuple[EvidenceFile, ...] = Field(
+        default=(), max_length=MAX_EVIDENCE_FILES
+    )
     # The creation page form and the field-options endpoint disagree on build
     # lists, so the accepted `openedBuild` values are validated against the
     # creation page and this records which source was actually used.

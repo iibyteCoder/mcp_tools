@@ -45,8 +45,10 @@ BUG_CREATE_FORM_FIELDS: Final = (
     "keywords",
     "deadline",
     "status",
+    "uid",
 )
 BUG_CREATE_MULTI_FIELDS: Final = (
     ("openedBuild", "openedBuild[]"),
     ("mailto", "mailto[]"),
+    ("images", "files[]"),
 )

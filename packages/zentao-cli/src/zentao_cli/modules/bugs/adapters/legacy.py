@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping
-from html import escape
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -19,6 +18,10 @@ from zentao_cli.adapters.ports import LegacySessionPort
 from zentao_cli.domain import (
     ApiError,
     CommandError,
+)
+from zentao_cli.modules.bugs.adapters.content import (
+    render_html_with_images,
+    web_root,
 )
 from zentao_cli.modules.bugs.constants import EVIDENCE_EXTENSION, MAX_EVIDENCE_BYTES, PNG_SIGNATURE
 from zentao_cli.modules.bugs.enums import BugAssignmentError, BugVendorField
@@ -128,10 +131,8 @@ class LegacyBugAdapter:
         return {"accepted": True}
 
     def _render_comment(self, body: str, images: tuple[int, ...]) -> str:
-        root = self.session.http.base_url.path.rstrip("/")
-        rendered = "".join(f"<p>{escape(line)}</p>" for line in body.split("\n"))
-        return rendered + "".join(
-            f'<p><img src="{root}/file-read-{file_id}.png" /></p>' for file_id in images
+        return render_html_with_images(
+            body, images, web_root(self.session.http.base_url.path)
         )
 
     async def edit_comment(

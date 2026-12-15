@@ -16,7 +16,11 @@ from zentao_cli.adapters.http import (
 from zentao_cli.adapters.legacy import LegacySessionBackend
 from zentao_cli.adapters.ports import BackendPort, LegacySessionPort
 from zentao_cli.domain import ApiError, CommandError
-from zentao_cli.modules.bugs.adapters.content import select_options
+from zentao_cli.modules.bugs.adapters.content import (
+    image_paragraphs,
+    select_options,
+    web_root,
+)
 from zentao_cli.modules.bugs.constants import (
     BUG_ASSIGNEES_BY_PRODUCT_ROUTE,
     BUG_ASSIGNEES_BY_PROJECT_ROUTE,
@@ -96,10 +100,11 @@ class LegacyBugCreationAdapter:
 
     async def create_bug(self, payload: JsonObject) -> JsonObject:
         product_id, branch, module_id, project_id = _route_context(payload)
+        root = web_root(self.session.http.base_url.path)
         response = await self.session.http.post(
             create_route(product_id, branch, module_id, project_id),
             params=self.session.session_params(),
-            content=_form_body(payload),
+            content=_form_body(payload, root),
             headers={"Content-Type": "application/x-www-form-urlencoded; charset=UTF-8"},
         )
         raise_http(response)
@@ -138,16 +143,24 @@ def _route_context(payload: JsonObject) -> tuple[int, str, int, int]:
         ) from error
 
 
-def _form_body(payload: JsonObject) -> bytes:
-    """Serialize exactly the whitelisted form fields, in the vendor's order."""
+def _form_body(payload: JsonObject, root: str) -> bytes:
+    """Serialize exactly the whitelisted form fields, in the vendor's order.
 
+    The steps rich text is the frozen plan value plus one image paragraph per
+    uploaded file, matching the wire format the comment path already posts.
+    """
+
+    images = _image_ids(payload)
     pairs: list[tuple[str, str]] = []
     for field in BUG_CREATE_FORM_FIELDS:
-        value = payload.get(field)
+        if field == "steps":
+            value: Any = f"{payload.get('steps') or ''}{image_paragraphs(images, root)}"
+        else:
+            value = payload.get(field)
         if value is None:
             continue
         text = str(value)
-        if text == "" and field in {"assignedTo", "keywords", "deadline"}:
+        if text == "" and field in {"assignedTo", "keywords", "deadline", "uid"}:
             continue
         pairs.append((field, text))
     for field, wire_name in BUG_CREATE_MULTI_FIELDS:
@@ -155,6 +168,16 @@ def _form_body(payload: JsonObject) -> bytes:
         for item in values:
             pairs.append((wire_name, str(item)))
     return urlencode(pairs, encoding="utf-8", errors="strict").encode("ascii")
+
+
+def _image_ids(payload: JsonObject) -> tuple[int, ...]:
+    values = payload.get("images") or ()
+    try:
+        return tuple(int(str(item)) for item in values)
+    except (TypeError, ValueError) as error:
+        raise CommandError(
+            BugCreateError.INVALID_DRAFT, "创建计划包含无效的附件 ID"
+        ) from error
 
 
 def parse_create_response(payload: Any) -> JsonObject:
