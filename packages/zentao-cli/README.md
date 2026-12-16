@@ -7,10 +7,13 @@
 ## 安装
 
 ```powershell
-cd D:\workplace\teaching-course-analysis-manual\tools\zentao-cli
+# 在仓库根执行：dev 依赖组（pytest/ruff/mypy）只在根 pyproject.toml 定义；
+# 在包目录内同步不会安装 dev 组，还会卸载已装的检查工具。
 uv sync --all-groups
-uv tool install --editable . --force
+uv tool install --editable packages\zentao-cli --force
 ```
+
+Python 口径：本包声明 `requires-python >=3.11`，在 Python 3.11+ 环境运行，类型检查也使用 3.11 口径（包内 `pyproject.toml` 的 `[tool.mypy] python_version = "3.11"`）；仓库其他成员包仍保持 `>=3.10`。
 
 项目使用标准 `src` 布局。无参数显示帮助；REPL 只能通过显式 `zentao-cli debug repl` 启动，智能体应始终使用一次性命令。
 

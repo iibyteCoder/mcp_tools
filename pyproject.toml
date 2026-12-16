@@ -2,7 +2,7 @@
 name = "mysql-cli-workspace"
 version = "0.0.0"
 description = "Database CLI workspace"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 
 [tool.uv.workspace]
 members = [

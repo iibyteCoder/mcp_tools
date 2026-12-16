@@ -9,8 +9,7 @@ from typing import Any, Protocol
 import httpx
 
 from zentao_cli.domain import BackendCapabilities, BackendState, DownloadResult
-
-JsonObject = dict[str, Any]
+from zentao_cli.domain.json import JsonObject
 
 
 class IdentityPort(Protocol):

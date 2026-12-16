@@ -11,7 +11,6 @@ from zentao_cli.adapters.http import (
     CONTENT_TYPE_HEADER,
     FORM_CONTENT_TYPE,
     HttpBackend,
-    JsonObject,
     decode_json,
     decode_legacy_envelope,
     raise_http,
@@ -24,6 +23,7 @@ from zentao_cli.domain import (
     BackendState,
     DownloadResult,
 )
+from zentao_cli.domain.json import JsonObject
 
 
 class LegacySessionBackend(HttpBackend):

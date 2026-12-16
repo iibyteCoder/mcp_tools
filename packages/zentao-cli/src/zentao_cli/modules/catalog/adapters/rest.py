@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-from zentao_cli.adapters.http import JsonObject
 from zentao_cli.adapters.ports import RestSessionPort
 from zentao_cli.domain import (
     BackendState,
     CommandError,
 )
 from zentao_cli.domain.errors import ErrorCode
+from zentao_cli.domain.json import JsonObject
 
 
 class RestCatalogAdapter:

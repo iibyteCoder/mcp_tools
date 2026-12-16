@@ -11,7 +11,6 @@ from zentao_cli.adapters.http import (
     CONTENT_TYPE_HEADER,
     FORM_CONTENT_TYPE,
     JSON_MEDIA_TYPE,
-    JsonObject,
     decode_json,
     decode_legacy_envelope,
     raise_http,
@@ -23,6 +22,7 @@ from zentao_cli.domain import (
     CommandError,
 )
 from zentao_cli.domain.errors import ErrorCode
+from zentao_cli.domain.json import JsonObject
 from zentao_cli.modules.bugs.adapters.content import (
     render_html_with_images,
     web_root,

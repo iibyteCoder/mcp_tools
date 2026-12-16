@@ -4,12 +4,13 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping, Sequence
-from typing import Any, Final
+from typing import Any, Final, cast
+
+from pydantic import JsonValue
 
 from zentao_cli.adapters.http import (
     CONTENT_TYPE_HEADER,
     FORM_CONTENT_TYPE,
-    JsonObject,
     decode_json,
     decode_legacy_envelope,
     raise_http,
@@ -18,6 +19,7 @@ from zentao_cli.adapters.http import (
 from zentao_cli.adapters.legacy import LegacySessionBackend
 from zentao_cli.adapters.ports import BackendPort, LegacySessionPort
 from zentao_cli.domain import ApiError, CommandError
+from zentao_cli.domain.json import JsonObject
 from zentao_cli.modules.bugs.adapters.content import (
     image_paragraphs,
     select_options,
@@ -166,14 +168,14 @@ def _form_body(payload: JsonObject, root: str) -> bytes:
             continue
         pairs.append((field, text))
     for field, wire_name in BUG_CREATE_MULTI_FIELDS:
-        values = payload.get(field) or ()
+        values = cast(Sequence[JsonValue], payload.get(field) or ())
         for item in values:
             pairs.append((wire_name, str(item)))
     return utf8_form(pairs)
 
 
 def _image_ids(payload: JsonObject) -> tuple[int, ...]:
-    values = payload.get("images") or ()
+    values = cast(Sequence[JsonValue], payload.get("images") or ())
     try:
         return tuple(int(str(item)) for item in values)
     except (TypeError, ValueError) as error:

@@ -12,8 +12,8 @@ import httpx
 
 from zentao_cli.adapters.files import replace_with_retry
 from zentao_cli.domain import ApiError, AuthenticationError, DownloadResult, SessionExpiredError
+from zentao_cli.domain.json import JsonObject
 
-JsonObject = dict[str, Any]
 DOWNLOAD_CHUNK_SIZE = 256 * 1024
 CONTENT_TYPE_HEADER = "Content-Type"
 FORM_CONTENT_TYPE = "application/x-www-form-urlencoded; charset=UTF-8"
@@ -181,7 +181,6 @@ __all__ = [
     "FORM_CONTENT_TYPE",
     "HttpBackend",
     "JSON_MEDIA_TYPE",
-    "JsonObject",
     "decode_json",
     "decode_legacy_envelope",
     "raise_http",

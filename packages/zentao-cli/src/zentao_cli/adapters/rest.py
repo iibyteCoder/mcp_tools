@@ -6,7 +6,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
-from zentao_cli.adapters.http import HttpBackend, JsonObject, decode_json, raise_http
+from zentao_cli.adapters.http import HttpBackend, decode_json, raise_http
 from zentao_cli.domain import (
     ApiError,
     AuthenticationError,
@@ -14,6 +14,7 @@ from zentao_cli.domain import (
     BackendState,
     DownloadResult,
 )
+from zentao_cli.domain.json import JsonObject
 
 
 class RestV1Backend(HttpBackend):

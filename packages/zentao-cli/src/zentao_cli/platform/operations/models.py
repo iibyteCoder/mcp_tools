@@ -1,11 +1,10 @@
 """Shared execution vocabulary and the persisted journal boundary."""
 
 from enum import StrEnum
-from typing import NotRequired, TypeAlias, cast
+from typing import NotRequired, TypeAlias, TypedDict, cast
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, field_validator
-from typing_extensions import TypedDict
 
 from zentao_cli.domain.errors import ErrorCode
 from zentao_cli.domain.json import JsonObject

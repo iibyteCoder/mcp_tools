@@ -52,6 +52,11 @@ uv run ruff check packages/redis-cli/src
 uv run ruff check libs/db-cli-kit libs/dm-client packages/dm-cli
 uv run python -m mypy libs/mysql-client/src packages/mysql-cli/src packages/redis-cli/src
 uv run python -m mypy libs/db-cli-kit/src libs/dm-client/src packages/dm-cli/src
+uv run python -m mypy packages/host-cli/src
+# zentao-cli 声明 requires-python >=3.11，必须用包级 pyproject 的 3.11 口径，
+# 否则 enum.StrEnum / asyncio.TaskGroup / datetime.UTC / tomllib 会级联出上百条
+# 假阳性（mypy 的 python_version 是全局选项，不能按模块覆盖，只能带包级配置单独调用）。
+uv run python -m mypy --config-file packages/zentao-cli/pyproject.toml packages/zentao-cli/src
 ```
 
 `db-dm` 的 live E2E 测试需要环境变量 `DB_DM_PASSWORD`；未设置时自动跳过，且不得把密码写入仓库或 profile 文件。
