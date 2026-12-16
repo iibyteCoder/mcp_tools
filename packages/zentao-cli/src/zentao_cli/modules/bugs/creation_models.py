@@ -7,7 +7,13 @@ from typing import Literal
 from pydantic import Field
 
 from zentao_cli.domain.access import DomainModel
-from zentao_cli.modules.bugs.constants import MAX_EVIDENCE_FILES
+from zentao_cli.modules.bugs.constants import (
+    BUG_PRIORITY_MAX,
+    BUG_PRIORITY_MIN,
+    BUG_SEVERITY_MAX,
+    BUG_SEVERITY_MIN,
+    MAX_EVIDENCE_FILES,
+)
 from zentao_cli.modules.bugs.enums import (
     AssigneeEvidence,
     BugCreateBuildSource,
@@ -75,8 +81,8 @@ class BugCreateDraft(DomainModel):
     title: str = Field(min_length=1)
     steps: str = Field(min_length=1)
     type: str = ""
-    severity: int | None = Field(default=None, ge=1, le=4)
-    priority: int | None = Field(default=None, ge=1, le=4)
+    severity: int | None = Field(default=None, ge=BUG_SEVERITY_MIN, le=BUG_SEVERITY_MAX)
+    priority: int | None = Field(default=None, ge=BUG_PRIORITY_MIN, le=BUG_PRIORITY_MAX)
     assigned_to: str = ""
     opened_build: tuple[str, ...] = ()
     mailto: tuple[str, ...] = ()

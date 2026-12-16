@@ -8,6 +8,9 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from zentao_cli.adapters.http import (
+    CONTENT_TYPE_HEADER,
+    FORM_CONTENT_TYPE,
+    JSON_MEDIA_TYPE,
     JsonObject,
     decode_json,
     decode_legacy_envelope,
@@ -77,7 +80,7 @@ class LegacyBugAdapter:
             f"bug-resolve-{bug_id}.json",
             params=self.session.session_params(),
             content=utf8_form(payload),
-            headers={"Content-Type": "application/x-www-form-urlencoded; charset=UTF-8"},
+            headers={CONTENT_TYPE_HEADER: FORM_CONTENT_TYPE},
         )
         raise_http(response)
         decoded = decode_json(response)
@@ -96,10 +99,10 @@ class LegacyBugAdapter:
             f"bug-assignTo-{bug_id}.json",
             params=self.session.session_params(),
             content=utf8_form({BugVendorField.ASSIGNED_TO.value: assigned_to}),
-            headers={"Content-Type": "application/x-www-form-urlencoded; charset=UTF-8"},
+            headers={CONTENT_TYPE_HEADER: FORM_CONTENT_TYPE},
         )
         raise_http(response)
-        if response.headers.get("content-type", "").startswith("application/json"):
+        if response.headers.get(CONTENT_TYPE_HEADER, "").startswith(JSON_MEDIA_TYPE):
             decoded = decode_json(response)
             if isinstance(decoded, dict):
                 status = decoded.get("status")
@@ -123,7 +126,7 @@ class LegacyBugAdapter:
             f"bug-edit-{bug_id}-true.json",
             params=self.session.session_params(),
             content=utf8_form({"comment": rendered, "uid": uid}),
-            headers={"Content-Type": "application/x-www-form-urlencoded; charset=UTF-8"},
+            headers={CONTENT_TYPE_HEADER: FORM_CONTENT_TYPE},
         )
         raise_http(response)
         decoded = decode_json(response)
@@ -143,7 +146,7 @@ class LegacyBugAdapter:
             f"action-editComment-{action_id}.json",
             params=self.session.session_params(),
             content=utf8_form({"lastComment": self._render_comment(body, images), "uid": uid}),
-            headers={"Content-Type": "application/x-www-form-urlencoded; charset=UTF-8"},
+            headers={CONTENT_TYPE_HEADER: FORM_CONTENT_TYPE},
         )
         raise_http(response)
         payload = decode_json(response)

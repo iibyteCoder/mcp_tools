@@ -141,6 +141,8 @@ class TaskError(StrEnum):
     INVALID_QUERY = "INVALID_QUERY"
     PROJECT_MISMATCH = "TASK_PROJECT_MISMATCH"
     PAGINATION_STALLED = "PAGINATION_STALLED"
+    # Namespaced per module, but the wire string is shared with efforts and
+    # daily reports; keep all three identical.
     READ_LIMIT_EXCEEDED = "READ_LIMIT_EXCEEDED"
     TASK_WRITE_UNSUPPORTED = "TASK_WRITE_UNSUPPORTED"
     FIELD_NOT_ALLOWED = "FIELD_NOT_ALLOWED"

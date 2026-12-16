@@ -7,6 +7,7 @@ from collections.abc import Mapping
 from zentao_cli.adapters.http import JsonObject
 from zentao_cli.adapters.ports import RestSessionPort
 from zentao_cli.domain import (
+    BackendState,
     CommandError,
     ConfigurationError,
 )
@@ -15,7 +16,7 @@ from zentao_cli.modules.bugs.models import BugQuery, BugScope
 
 
 class RestBugAdapter:
-    name = "rest-v1"
+    name = BackendState.REST_V1
 
     def __init__(self, session: RestSessionPort) -> None:
         self.session = session

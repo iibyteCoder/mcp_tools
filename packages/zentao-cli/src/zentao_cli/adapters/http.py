@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlencode
@@ -15,6 +15,9 @@ from zentao_cli.domain import ApiError, AuthenticationError, DownloadResult, Ses
 
 JsonObject = dict[str, Any]
 DOWNLOAD_CHUNK_SIZE = 256 * 1024
+CONTENT_TYPE_HEADER = "Content-Type"
+FORM_CONTENT_TYPE = "application/x-www-form-urlencoded; charset=UTF-8"
+JSON_MEDIA_TYPE = "application/json"
 _AUTHENTICATION_REASONS = (
     "login required",
     "not logged in",
@@ -174,14 +177,20 @@ class HttpBackend:
 
 
 __all__ = [
+    "CONTENT_TYPE_HEADER",
+    "FORM_CONTENT_TYPE",
     "HttpBackend",
+    "JSON_MEDIA_TYPE",
     "JsonObject",
     "decode_json",
     "decode_legacy_envelope",
     "raise_http",
     "safe_url",
+    "utf8_form",
 ]
 
 
-def utf8_form(fields: Mapping[str, str]) -> bytes:
+def utf8_form(fields: Mapping[str, str] | Sequence[tuple[str, str]]) -> bytes:
+    """Encode form fields once, without relying on httpx' own guess for `data`."""
+
     return urlencode(fields, encoding="utf-8", errors="strict").encode("ascii")

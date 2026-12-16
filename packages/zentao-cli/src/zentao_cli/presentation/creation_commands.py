@@ -8,6 +8,12 @@ import click
 
 from zentao_cli.adapters.files import write_json_atomic
 from zentao_cli.application import ZentaoApplication
+from zentao_cli.modules.bugs.constants import (
+    BUG_PRIORITY_MAX,
+    BUG_PRIORITY_MIN,
+    BUG_SEVERITY_MAX,
+    BUG_SEVERITY_MIN,
+)
 from zentao_cli.modules.bugs.creation_models import BugCreateDraft, BugCreationOptions
 from zentao_cli.platform.operations.models import OperationResult
 
@@ -34,8 +40,8 @@ def register_creation(bugs_group: click.Group) -> None:
     @click.option("--steps")
     @click.option("--steps-file", type=click.Path(exists=True, dir_okay=False, path_type=Path))
     @click.option("--type", "bug_type")
-    @click.option("--severity", type=click.IntRange(min=1, max=4))
-    @click.option("--priority", type=click.IntRange(min=1, max=4))
+    @click.option("--severity", type=click.IntRange(min=BUG_SEVERITY_MIN, max=BUG_SEVERITY_MAX))
+    @click.option("--priority", type=click.IntRange(min=BUG_PRIORITY_MIN, max=BUG_PRIORITY_MAX))
     @click.option("--assigned-to")
     @click.option("--module-id", type=click.IntRange(min=0))
     @click.option("--project-id", type=click.IntRange(min=1))

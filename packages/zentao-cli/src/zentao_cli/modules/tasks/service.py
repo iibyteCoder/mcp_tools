@@ -5,6 +5,7 @@ from uuid import uuid4
 from zentao_cli.domain import CommandError
 from zentao_cli.domain.json import JsonObject
 from zentao_cli.modules.catalog.service import CatalogService
+from zentao_cli.platform.operations.messages import AT_LEAST_ONE_FIELD, TARGET_CHANGED
 from zentao_cli.platform.operations.models import JournalRecord, OperationError
 from zentao_cli.platform.operations.store import OperationStore
 from zentao_cli.platform.operations.workflow import OperationPipeline
@@ -45,7 +46,7 @@ class TaskService:
         if current.model_copy(update={"actions": ()}) != plan.before.model_copy(
             update={"actions": ()}
         ):
-            raise CommandError(OperationError.PRECONDITION_FAILED, "Target changed after planning")
+            raise CommandError(OperationError.PLAN_STALE, TARGET_CHANGED)
 
     async def prepare(self, plan: TaskPlan, record: JournalRecord) -> None:
         return None
@@ -97,7 +98,7 @@ class TaskService:
             value is None
             for value in (edit.name, edit.assigned_to, edit.remaining, edit.description)
         ):
-            raise CommandError(TaskError.EMPTY_EDIT, "At least one editable field is required")
+            raise CommandError(TaskError.EMPTY_EDIT, AT_LEAST_ONE_FIELD)
         before = await self.port.snapshot(task_id)
         rejection = edit_rejection(before)
         if rejection is not None:

@@ -7,15 +7,21 @@ multiple-person tasks and post exactly the declared field set.
 
 from collections.abc import Mapping
 from typing import Final
-from urllib.parse import urlencode
 
 from pydantic import JsonValue
 
 from zentao_cli.adapters.gateway import ZentaoGateway
-from zentao_cli.adapters.http import decode_json, raise_http
+from zentao_cli.adapters.http import (
+    CONTENT_TYPE_HEADER,
+    FORM_CONTENT_TYPE,
+    JSON_MEDIA_TYPE,
+    decode_json,
+    raise_http,
+    utf8_form,
+)
 from zentao_cli.adapters.legacy import LegacySessionBackend
 from zentao_cli.adapters.ports import BackendPort
-from zentao_cli.domain import ApiError, BackendName, CommandError
+from zentao_cli.domain import ApiError, BackendState, CommandError
 from zentao_cli.domain.json import JsonObject, parse_json_object
 
 from .enums import TaskActionField, TaskError, TaskField, TaskVendorField, TaskWriteAction
@@ -106,7 +112,7 @@ class LegacyTaskAdapter:
         self.connection = connection
 
     def supported(self) -> None:
-        if self.connection.backend_name != BackendName.LEGACY:
+        if self.connection.backend_name != BackendState.LEGACY:
             raise CommandError(
                 TaskError.UNSUPPORTED_OPERATION, "Task/effort adapter requires Legacy 12.x"
             )
@@ -134,13 +140,13 @@ class LegacyTaskAdapter:
             response = await backend.http.post(
                 path,
                 params=backend.session_params(),
-                content=urlencode(fields).encode("utf-8"),
-                headers={"Content-Type": "application/x-www-form-urlencoded; charset=UTF-8"},
+                content=utf8_form(fields),
+                headers={CONTENT_TYPE_HEADER: FORM_CONTENT_TYPE},
             )
             raise_http(response)
             # Legacy recordEstimate/editEstimate return script locators. Never interpret
             # them as success: service always reads authoritative records afterward.
-            if response.headers.get("content-type", "").startswith("application/json"):
+            if response.headers.get(CONTENT_TYPE_HEADER, "").startswith(JSON_MEDIA_TYPE):
                 result = decode_json(response)
                 if isinstance(result, dict) and result.get("status") == "failed":
                     raise ApiError("Vendor rejected mutation")

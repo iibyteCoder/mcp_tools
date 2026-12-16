@@ -26,6 +26,7 @@ from zentao_cli.bootstrap.work import create_work_services
 from zentao_cli.domain import AuthenticationError, Profile
 from zentao_cli.domain.access import IdentitySummary
 from zentao_cli.domain.capabilities import BackendCapabilities
+from zentao_cli.domain.limits import DEFAULT_CONCURRENCY
 from zentao_cli.modules.bugs.adapters import BugGateway
 from zentao_cli.modules.catalog.adapters import CatalogGateway
 from zentao_cli.modules.catalog.service import CatalogService
@@ -40,7 +41,7 @@ class ApplicationRuntime:
         self,
         profile: Profile,
         *,
-        concurrency: int = 8,
+        concurrency: int = DEFAULT_CONCURRENCY,
         transport: httpx.AsyncBaseTransport | None = None,
         credential: ResolvedCredential | None = None,
         session_vault: SessionVault | None = None,
@@ -104,7 +105,7 @@ def _elapsed_ms(started: float) -> int:
 async def diagnose(
     profile: Profile,
     *,
-    concurrency: int = 8,
+    concurrency: int = DEFAULT_CONCURRENCY,
     credential: ResolvedCredential | None = None,
     transport: httpx.AsyncBaseTransport | None = None,
     session_vault: SessionVault | None = None,

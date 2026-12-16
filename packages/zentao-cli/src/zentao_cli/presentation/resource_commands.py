@@ -13,6 +13,7 @@ from zentao_cli.adapters.files import write_json_atomic
 from zentao_cli.application import ZentaoApplication
 from zentao_cli.application.raw import RawView
 from zentao_cli.domain.json import JsonObject, parse_json_object
+from zentao_cli.domain.limits import RAW_MAX_BYTES
 from zentao_cli.utils.repl_skin import ReplSkin
 
 from .context import AppContext
@@ -60,7 +61,7 @@ def register_resources(system: click.Group, debug: click.Group, root: click.Grou
     @click.option("--param", "params", multiple=True)
     @click.option("--view", type=click.Choice(["summary", "full"]))
     @click.option("--select", "pointers", multiple=True)
-    @click.option("--max-bytes", type=click.IntRange(min=1), default=262_144)
+    @click.option("--max-bytes", type=click.IntRange(min=1), default=RAW_MAX_BYTES)
     @click.option("--output", type=click.Path(path_type=Path))
     @click.option("--overwrite", is_flag=True)
     @click.pass_obj

@@ -367,7 +367,7 @@ async def test_precondition_drift_rejected_before_any_post(rig: Any) -> None:
 
     with pytest.raises(CommandError) as error:
         await ops.apply(plan)
-    assert error.value.code == OperationError.PRECONDITION_FAILED
+    assert error.value.code == OperationError.PLAN_STALE
     assert vendor.posts == []
 
 

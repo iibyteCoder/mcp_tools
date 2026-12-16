@@ -144,8 +144,9 @@ async def test_plans_stale_rejected_no_posts(vendor: Any, tmp_path: Path) -> Non
     plan = await services.tasks.plan(7, TaskEdit(name="new"))
     assert not any(request.method == "POST" for request in requests)
     task["name"] = "changed by someone"
-    with pytest.raises(CommandError, match="changed after planning"):
+    with pytest.raises(CommandError, match="请重新生成计划") as raised:
         await services.tasks.apply(plan)
+    assert raised.value.code == "PLAN_STALE"
     assert not any(request.method == "POST" for request in requests)
     await connection.client.aclose()
 

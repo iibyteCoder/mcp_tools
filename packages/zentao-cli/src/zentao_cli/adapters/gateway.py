@@ -7,6 +7,7 @@ from typing import TypeVar
 import httpx
 
 from zentao_cli.adapters.authentication import AuthenticationCoordinator, SessionVault
+from zentao_cli.adapters.http import JSON_MEDIA_TYPE
 from zentao_cli.adapters.http_client import create_client
 from zentao_cli.adapters.legacy import LegacySessionBackend
 from zentao_cli.adapters.ports import BackendPort
@@ -17,12 +18,15 @@ from zentao_cli.domain import (
     AuthenticationError,
     AuthenticationState,
     BackendCapabilities,
+    BackendName,
+    BackendState,
     ConfigurationError,
     IdentitySummary,
     ProbeResult,
     Profile,
     SessionExpiredError,
 )
+from zentao_cli.domain.limits import DEFAULT_CONCURRENCY
 from zentao_cli.version import __version__
 
 ReadResult = TypeVar("ReadResult")
@@ -35,7 +39,7 @@ class ZentaoGateway:
         password: str | None,
         *,
         transport: httpx.AsyncBaseTransport | None = None,
-        concurrency: int = 8,
+        concurrency: int = DEFAULT_CONCURRENCY,
         session_vault: SessionVault | None = None,
     ) -> None:
         if not profile.base_url:
@@ -55,7 +59,7 @@ class ZentaoGateway:
             base_url=f"{profile.base_url.rstrip('/')}/",
             timeout=profile.timeout,
             verify=profile.verify_tls,
-            headers={"Accept": "application/json", "User-Agent": f"zentao-cli/{__version__}"},
+            headers={"Accept": JSON_MEDIA_TYPE, "User-Agent": f"zentao-cli/{__version__}"},
             transport=transport,
             limits=httpx.Limits(
                 max_connections=concurrency,
@@ -72,8 +76,8 @@ class ZentaoGateway:
         await self.close()
 
     @property
-    def backend_name(self) -> str:
-        return self.backend.name if self.backend else "disconnected"
+    def backend_name(self) -> BackendState:
+        return self.backend.name if self.backend else BackendState.DISCONNECTED
 
     @property
     def capabilities(self) -> BackendCapabilities:
@@ -88,9 +92,9 @@ class ZentaoGateway:
     async def connect(self) -> None:
         candidates: Sequence[type[LegacySessionBackend] | type[RestV1Backend]]
         match self.profile_config.backend:
-            case "legacy":
+            case BackendName.LEGACY:
                 candidates = (LegacySessionBackend,)
-            case "rest-v1":
+            case BackendName.REST_V1:
                 candidates = (RestV1Backend,)
             case _:
                 candidates = (LegacySessionBackend, RestV1Backend)

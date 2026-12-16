@@ -9,6 +9,7 @@ from typing import Any
 from pydantic import Field, model_validator
 
 from zentao_cli.domain.access import DomainModel
+from zentao_cli.domain.limits import DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE
 from zentao_cli.modules.catalog.models import EntityReference, PersonReference
 
 
@@ -33,7 +34,7 @@ class BugQuery(DomainModel):
     assigned_to: str | None = None
     keywords: str | None = None
     order_by: str = "id_desc"
-    page_size: int = Field(default=100, ge=1, le=1000)
+    page_size: int = Field(default=DEFAULT_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE)
     limit: int | None = Field(default=None, ge=1)
 
     @model_validator(mode="after")

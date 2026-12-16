@@ -24,6 +24,7 @@ from zentao_cli.domain import (
     AuthenticationError,
     AuthenticationMethod,
     AuthenticationState,
+    BackendState,
     ConfigurationError,
     IdentitySummary,
     Profile,
@@ -291,19 +292,19 @@ def store_authentication(profile: Profile, password: str) -> None:
     """Store a new password and invalidate every cached authenticated Session."""
 
     vault = KeyringSessionVault()
-    with vault.locked(profile, "legacy"):
+    with vault.locked(profile, BackendState.LEGACY):
         store_password(profile, password)
-        vault.delete(profile, "legacy")
+        vault.delete(profile, BackendState.LEGACY)
 
 
 def clear_authentication(profile: Profile) -> dict[str, bool]:
     """Clear both durable password and Session credentials for one profile."""
 
     vault = KeyringSessionVault()
-    with vault.locked(profile, "legacy"):
+    with vault.locked(profile, BackendState.LEGACY):
         return {
             "credential_removed": clear_password(profile),
-            "session_removed": vault.delete(profile, "legacy"),
+            "session_removed": vault.delete(profile, BackendState.LEGACY),
         }
 
 

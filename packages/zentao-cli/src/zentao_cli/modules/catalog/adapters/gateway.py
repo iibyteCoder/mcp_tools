@@ -12,6 +12,7 @@ from zentao_cli.modules.catalog.adapters.legacy import LegacyCatalogAdapter
 from zentao_cli.modules.catalog.adapters.rest import RestCatalogAdapter
 from zentao_cli.modules.catalog.builds import BuildQuery, BuildReference
 from zentao_cli.modules.catalog.models import ProductSummary, ProjectSummary
+from zentao_cli.platform.operations.messages import UNSUPPORTED_BACKEND
 
 
 def _records(value: JsonValue) -> list[JsonObject]:
@@ -112,4 +113,4 @@ def resource_adapter(backend: BackendPort) -> LegacyCatalogAdapter | RestCatalog
         return LegacyCatalogAdapter(backend)
     if isinstance(backend, RestV1Backend):
         return RestCatalogAdapter(backend)
-    raise ConfigurationError("Unsupported resource backend")
+    raise ConfigurationError(UNSUPPORTED_BACKEND)

@@ -15,6 +15,7 @@ from uuid import uuid4
 
 from zentao_cli.domain import CommandError
 from zentao_cli.domain.json import JsonObject, parse_json_object
+from zentao_cli.platform.operations.messages import AT_LEAST_ONE_FIELD, TARGET_CHANGED
 from zentao_cli.platform.operations.models import (
     JournalRecord,
     OperationError,
@@ -144,14 +145,12 @@ class TaskWriteEngine:
                 if finished_date is not None or consumed_hours is not None:
                     raise CommandError(OperationError.INVALID_PLAN, "edit 不接受完成参数")
                 if not entries and normalized is None:
-                    raise CommandError(
-                        TaskError.EMPTY_EDIT, "At least one editable field is required"
-                    )
+                    raise CommandError(TaskError.EMPTY_EDIT, AT_LEAST_ONE_FIELD)
                 return TaskWriteRequest(action=action, patch=patch, comment=normalized)
 
     async def precondition(self, plan: TaskWritePlan) -> None:
         if await self.port.snapshot(plan.target_id) != plan.before:
-            raise CommandError(OperationError.PRECONDITION_FAILED, "Target changed after planning")
+            raise CommandError(OperationError.PLAN_STALE, TARGET_CHANGED)
 
     async def prepare(self, plan: TaskWritePlan, record: JournalRecord) -> None:
         # Rows already present never prove this write, even if the same actor

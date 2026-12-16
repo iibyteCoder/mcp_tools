@@ -5,13 +5,14 @@ from __future__ import annotations
 from zentao_cli.adapters.http import JsonObject
 from zentao_cli.adapters.ports import RestSessionPort
 from zentao_cli.domain import (
+    BackendState,
     CommandError,
 )
 from zentao_cli.domain.errors import ErrorCode
 
 
 class RestCatalogAdapter:
-    name = "rest-v1"
+    name = BackendState.REST_V1
 
     def __init__(self, session: RestSessionPort) -> None:
         self.session = session

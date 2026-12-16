@@ -8,6 +8,8 @@ from pathlib import Path
 from typing import Any
 
 from zentao_cli.adapters.http import (
+    CONTENT_TYPE_HEADER,
+    FORM_CONTENT_TYPE,
     HttpBackend,
     JsonObject,
     decode_json,
@@ -19,12 +21,13 @@ from zentao_cli.domain import (
     ApiError,
     AuthenticationError,
     BackendCapabilities,
+    BackendState,
     DownloadResult,
 )
 
 
 class LegacySessionBackend(HttpBackend):
-    name = "legacy"
+    name = BackendState.LEGACY
     capabilities = BackendCapabilities(
         identity=True,
         catalog=True,
@@ -56,7 +59,7 @@ class LegacySessionBackend(HttpBackend):
             "user-login.json",
             params={session_name: session_id},
             content=utf8_form({"account": account, "password": password, "keepLogin": "0"}),
-            headers={"Content-Type": "application/x-www-form-urlencoded; charset=UTF-8"},
+            headers={CONTENT_TYPE_HEADER: FORM_CONTENT_TYPE},
         )
         raise_http(response, authenticating=True)
         payload = decode_json(response, authenticating=True)

@@ -18,6 +18,12 @@ DEFAULT_BUG_TYPE: Final = BugType.CODE_ERROR
 DEFAULT_BUG_VERSION: Final = "trunk"
 DEFAULT_BUG_SEVERITY: Final = BugSeverity.LEVEL_3
 DEFAULT_BUG_PRIORITY: Final = BugPriority.LEVEL_3
+# The levels are a closed 1..N range; derive both ends from the enums so a new
+# level cannot silently disagree with the validation bounds.
+BUG_SEVERITY_MIN: Final = int(min(BugSeverity))
+BUG_SEVERITY_MAX: Final = int(max(BugSeverity))
+BUG_PRIORITY_MIN: Final = int(min(BugPriority))
+BUG_PRIORITY_MAX: Final = int(max(BugPriority))
 MAX_FORM_OPTIONS: Final = 500
 MAX_ASSIGNABLE_PEOPLE: Final = 100
 

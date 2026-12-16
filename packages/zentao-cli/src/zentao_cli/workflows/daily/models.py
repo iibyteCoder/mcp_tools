@@ -32,6 +32,8 @@ class FailureKind(StrEnum):
 
 
 class DailyError(StrEnum):
+    # Namespaced per module, but the wire string is shared with tasks and
+    # efforts; keep all three identical.
     READ_LIMIT_EXCEEDED = "READ_LIMIT_EXCEEDED"
     READ_TRUNCATED = "READ_TRUNCATED"
     READ_FAILED = "READ_FAILED"

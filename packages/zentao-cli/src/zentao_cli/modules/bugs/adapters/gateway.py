@@ -36,6 +36,7 @@ from zentao_cli.modules.bugs.models import (
     Page,
 )
 from zentao_cli.modules.catalog.models import PersonReference
+from zentao_cli.platform.operations.messages import UNSUPPORTED_BACKEND
 
 
 def _records(value: Any) -> list[Mapping[str, Any]]:
@@ -265,4 +266,4 @@ def resource_adapter(backend: BackendPort) -> LegacyBugAdapter | RestBugAdapter:
         return LegacyBugAdapter(backend)
     if isinstance(backend, RestV1Backend):
         return RestBugAdapter(backend)
-    raise ConfigurationError("Unsupported resource backend")
+    raise ConfigurationError(UNSUPPORTED_BACKEND)

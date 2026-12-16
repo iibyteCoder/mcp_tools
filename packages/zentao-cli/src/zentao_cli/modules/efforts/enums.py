@@ -2,6 +2,8 @@
 
 from enum import StrEnum
 
+from zentao_cli.domain.errors import ErrorCode
+
 
 class EffortOperation(StrEnum):
     LIST = "effort.list"
@@ -10,7 +12,11 @@ class EffortOperation(StrEnum):
 
 
 class EffortError(StrEnum):
+    """Effort-specific codes; `READ_LIMIT_EXCEEDED` is also owned by tasks and
+    daily, and all three must keep the identical wire string."""
+
     READ_LIMIT_EXCEEDED = "READ_LIMIT_EXCEEDED"
-    TARGET_MISMATCH = "TARGET_MISMATCH"
+    # Shared code: one definition lives in ErrorCode.
+    TARGET_MISMATCH = ErrorCode.TARGET_MISMATCH
     DUPLICATE_RECORD = "DUPLICATE_RECORD"
     NOT_OWN_EFFORT = "NOT_OWN_EFFORT"

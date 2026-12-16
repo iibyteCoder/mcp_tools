@@ -14,6 +14,7 @@ from zentao_cli import __version__
 from zentao_cli.adapters.config import load_profile
 from zentao_cli.domain import BackendName, CommandError, CommandResult, Profile, normalize_base_url
 from zentao_cli.domain.errors import ErrorCode
+from zentao_cli.domain.limits import DEFAULT_CONCURRENCY, MAX_CONCURRENCY, TIMEOUT_MIN
 from zentao_cli.modules.bugs import rendering as bug_rendering
 from zentao_cli.modules.catalog.rendering import render_catalog
 from zentao_cli.modules.efforts import rendering as effort_rendering
@@ -144,11 +145,15 @@ def _effective_profile(
 @click.option("--profile", "profile_name", envvar="ZENTAO_PROFILE")
 @click.option("--base-url", envvar="ZENTAO_BASE_URL")
 @click.option("--account", envvar="ZENTAO_ACCOUNT")
-@click.option("--backend", type=click.Choice(["auto", "legacy", "rest-v1"]))
-@click.option("--timeout", type=click.FloatRange(min=0.1))
+@click.option("--backend", type=click.Choice([name.value for name in BackendName]))
+@click.option("--timeout", type=click.FloatRange(min=TIMEOUT_MIN))
 @click.option("--verify-tls/--no-verify-tls", default=None)
 @click.option("--json", "json_mode", is_flag=True)
-@click.option("--concurrency", type=click.IntRange(min=1, max=64), default=8)
+@click.option(
+    "--concurrency",
+    type=click.IntRange(min=1, max=MAX_CONCURRENCY),
+    default=DEFAULT_CONCURRENCY,
+)
 @click.version_option(__version__)
 @click.pass_context
 def cli(

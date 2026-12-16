@@ -12,6 +12,7 @@ import click
 from zentao_cli.adapters.files import replace_with_retry
 from zentao_cli.composition import ApplicationRuntime
 from zentao_cli.domain import CommandResult
+from zentao_cli.domain.limits import DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE
 from zentao_cli.modules.bugs.models import BugQuery, BugScope, BugStatus
 from zentao_cli.security import sanitize_external
 
@@ -37,7 +38,11 @@ def register_bugs(root: click.Group) -> click.Group:
     )
     @click.option("--assigned-to")
     @click.option("--keywords")
-    @click.option("--page-size", type=click.IntRange(min=1, max=1000), default=100)
+    @click.option(
+        "--page-size",
+        type=click.IntRange(min=1, max=MAX_PAGE_SIZE),
+        default=DEFAULT_PAGE_SIZE,
+    )
     @click.option("--order-by", default="id_desc")
     @click.option("--limit", type=click.IntRange(min=1))
     @click.option(

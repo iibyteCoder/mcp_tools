@@ -5,13 +5,15 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping, Sequence
 from typing import Any, Final
-from urllib.parse import urlencode
 
 from zentao_cli.adapters.http import (
+    CONTENT_TYPE_HEADER,
+    FORM_CONTENT_TYPE,
     JsonObject,
     decode_json,
     decode_legacy_envelope,
     raise_http,
+    utf8_form,
 )
 from zentao_cli.adapters.legacy import LegacySessionBackend
 from zentao_cli.adapters.ports import BackendPort, LegacySessionPort
@@ -105,7 +107,7 @@ class LegacyBugCreationAdapter:
             create_route(product_id, branch, module_id, project_id),
             params=self.session.session_params(),
             content=_form_body(payload, root),
-            headers={"Content-Type": "application/x-www-form-urlencoded; charset=UTF-8"},
+            headers={CONTENT_TYPE_HEADER: FORM_CONTENT_TYPE},
         )
         raise_http(response)
         return parse_create_response(decode_json(response))
@@ -167,7 +169,7 @@ def _form_body(payload: JsonObject, root: str) -> bytes:
         values = payload.get(field) or ()
         for item in values:
             pairs.append((wire_name, str(item)))
-    return urlencode(pairs, encoding="utf-8", errors="strict").encode("ascii")
+    return utf8_form(pairs)
 
 
 def _image_ids(payload: JsonObject) -> tuple[int, ...]:

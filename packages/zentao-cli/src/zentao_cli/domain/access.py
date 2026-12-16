@@ -9,6 +9,7 @@ from urllib.parse import urlsplit, urlunsplit
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from .errors import ConfigurationError
+from .limits import DEFAULT_TIMEOUT
 
 
 class DomainModel(BaseModel):
@@ -30,9 +31,20 @@ def normalize_base_url(value: str) -> str:
 
 
 class BackendName(StrEnum):
+    """The backend a profile asks for; `auto` lets the CLI probe both."""
+
     AUTO = "auto"
     LEGACY = "legacy"
     REST_V1 = "rest-v1"
+
+
+class BackendState(StrEnum):
+    """The backend a probe or connection actually found; never configured."""
+
+    UNKNOWN = "unknown"
+    LEGACY = "legacy"
+    REST_V1 = "rest-v1"
+    DISCONNECTED = "disconnected"
 
 
 class AuthenticationMethod(StrEnum):
@@ -51,7 +63,7 @@ class Profile(DomainModel):
     base_url: str = ""
     account: str = ""
     backend: BackendName = BackendName.AUTO
-    timeout: float = Field(default=30.0, gt=0)
+    timeout: float = Field(default=DEFAULT_TIMEOUT, gt=0)
     verify_tls: bool = True
 
     @field_validator("base_url")
@@ -62,7 +74,7 @@ class Profile(DomainModel):
 
 class ProbeResult(DomainModel):
     base_url: str
-    backend: str
+    backend: BackendState
     reachable: bool
     version: str | None = None
     detail: str | None = None
@@ -78,6 +90,7 @@ __all__ = [
     "AuthenticationMethod",
     "AuthenticationState",
     "BackendName",
+    "BackendState",
     "DomainModel",
     "IdentitySummary",
     "ProbeResult",

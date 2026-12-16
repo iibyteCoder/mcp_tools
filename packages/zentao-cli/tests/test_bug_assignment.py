@@ -105,7 +105,7 @@ async def test_apply_rejects_changed_frozen_target_before_post(tmp_path, change)
     with pytest.raises(CommandError) as raised:
         await flow.apply(plan)
 
-    assert raised.value.code == "PRECONDITION_FAILED"
+    assert raised.value.code == "PLAN_STALE"
     assert gateway.writes == 0
 
 

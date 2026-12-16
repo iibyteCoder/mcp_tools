@@ -8,11 +8,11 @@ import httpx
 
 from zentao_cli.adapters.http import decode_legacy_envelope, raise_http
 from zentao_cli.adapters.http_client import create_client
-from zentao_cli.domain import ApiError, ConfigurationError, ProbeResult, Profile
+from zentao_cli.domain import ApiError, BackendState, ConfigurationError, ProbeResult, Profile
 
 
 def parse_login_page(
-    profile: Profile, response: httpx.Response, *, backend: str = "unknown"
+    profile: Profile, response: httpx.Response, *, backend: BackendState = BackendState.UNKNOWN
 ) -> ProbeResult:
     raise_http(response)
     version_match = re.search(r"(?:all\.js|default\.css)\?v=([0-9.]+)", response.text)
@@ -47,13 +47,13 @@ async def probe(
                 else:
                     return ProbeResult(
                         base_url=profile.base_url,
-                        backend="legacy",
+                        backend=BackendState.LEGACY,
                         reachable=True,
                         version=page.version,
                     )
             return ProbeResult(
                 base_url=profile.base_url,
-                backend="unknown",
+                backend=BackendState.UNKNOWN,
                 reachable=True,
                 version=page.version,
                 detail="登录页可达，但没有发现受支持的免认证 API",
@@ -61,7 +61,7 @@ async def probe(
     except httpx.HTTPError as error:
         return ProbeResult(
             base_url=profile.base_url,
-            backend="unknown",
+            backend=BackendState.UNKNOWN,
             reachable=False,
             detail=str(error),
         )

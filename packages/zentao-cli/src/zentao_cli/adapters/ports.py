@@ -8,7 +8,7 @@ from typing import Any, Protocol
 
 import httpx
 
-from zentao_cli.domain import BackendCapabilities, DownloadResult
+from zentao_cli.domain import BackendCapabilities, BackendState, DownloadResult
 
 JsonObject = dict[str, Any]
 
@@ -29,7 +29,7 @@ class RawReadPort(Protocol):
 
 
 class BackendPort(IdentityPort, FileReadPort, RawReadPort, Protocol):
-    name: str
+    name: BackendState
     capabilities: BackendCapabilities
 
 

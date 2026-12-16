@@ -11,12 +11,13 @@ from zentao_cli.domain import (
     ApiError,
     AuthenticationError,
     BackendCapabilities,
+    BackendState,
     DownloadResult,
 )
 
 
 class RestV1Backend(HttpBackend):
-    name = "rest-v1"
+    name = BackendState.REST_V1
     capabilities = BackendCapabilities(
         identity=True,
         catalog=True,

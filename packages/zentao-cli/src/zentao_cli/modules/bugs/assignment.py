@@ -16,6 +16,7 @@ from zentao_cli.modules.bugs.mutation_models import (
 )
 from zentao_cli.modules.bugs.permissions import permission_denied
 from zentao_cli.modules.bugs.ports import BugWritePort
+from zentao_cli.platform.operations.messages import TARGET_CHANGED
 from zentao_cli.platform.operations.models import JournalRecord, OperationError
 from zentao_cli.platform.operations.store import OperationStore
 from zentao_cli.platform.operations.workflow import OperationPipeline
@@ -87,7 +88,7 @@ class BugAssignmentService:
 
     async def precondition(self, plan: BugAssignmentPlan) -> None:
         if await self.snapshot(plan.target_id) != plan.before:
-            raise CommandError(OperationError.PRECONDITION_FAILED, "Target changed after planning")
+            raise CommandError(OperationError.PLAN_STALE, TARGET_CHANGED)
 
     async def prepare(self, plan: BugAssignmentPlan, record: JournalRecord) -> None:
         return None

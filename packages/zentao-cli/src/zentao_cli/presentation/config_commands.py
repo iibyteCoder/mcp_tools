@@ -13,6 +13,7 @@ from zentao_cli.adapters.config import (
     save_profile,
 )
 from zentao_cli.domain import BackendName, Profile
+from zentao_cli.domain.limits import DEFAULT_TIMEOUT, TIMEOUT_MIN
 
 from .context import AppContext
 from .execution import execute_local
@@ -57,8 +58,12 @@ def register_config(root: click.Group) -> None:
     @click.option("--name", default="default", show_default=True)
     @click.option("--base-url", required=True)
     @click.option("--account", required=True)
-    @click.option("--backend", type=click.Choice(["auto", "legacy", "rest-v1"]), default="auto")
-    @click.option("--timeout", type=click.FloatRange(min=0.1), default=30.0)
+    @click.option(
+        "--backend",
+        type=click.Choice([name.value for name in BackendName]),
+        default=BackendName.AUTO,
+    )
+    @click.option("--timeout", type=click.FloatRange(min=TIMEOUT_MIN), default=DEFAULT_TIMEOUT)
     @click.option("--verify-tls/--no-verify-tls", default=True)
     @click.option("--default", "make_default", is_flag=True)
     @click.pass_obj

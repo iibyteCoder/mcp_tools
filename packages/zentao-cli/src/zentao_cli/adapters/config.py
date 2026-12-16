@@ -14,11 +14,11 @@ import keyring
 from platformdirs import user_config_path
 
 from zentao_cli.domain import BackendName, ConfigurationError, Profile, normalize_base_url
+from zentao_cli.domain.limits import DEFAULT_TIMEOUT
 
 CONFIG_ENV = "ZENTAO_CONFIG_DIR"
 PASSWORD_ENV = "ZENTAO_PASSWORD"
 KEYRING_SERVICE = "zentao-cli"
-VALID_BACKENDS = {"auto", "legacy", "rest-v1"}
 
 
 class CredentialSource(StrEnum):
@@ -68,16 +68,18 @@ def load_profile(name: str | None = None, path: Path | None = None) -> Profile:
     raw = profiles.get(selected, {}) if isinstance(profiles, dict) else {}
     if not isinstance(raw, dict):
         raise ConfigurationError(f"Profile {selected!r} must be a TOML table")
-    backend = str(raw.get("backend", "auto"))
-    if backend not in VALID_BACKENDS:
-        raise ConfigurationError(f"Unsupported backend {backend!r}")
+    backend = str(raw.get("backend", BackendName.AUTO))
+    try:
+        parsed_backend = BackendName(backend)
+    except ValueError as error:
+        raise ConfigurationError(f"Unsupported backend {backend!r}") from error
     try:
         return Profile(
             name=selected,
             base_url=str(raw.get("base_url", "")),
             account=str(raw.get("account", "")),
-            backend=BackendName(backend),
-            timeout=float(raw.get("timeout", 30.0)),
+            backend=parsed_backend,
+            timeout=float(raw.get("timeout", DEFAULT_TIMEOUT)),
             verify_tls=bool(raw.get("verify_tls", True)),
         )
     except ValueError as error:
@@ -105,16 +107,18 @@ def _serialize(document: dict[str, Any]) -> str:
         lines.append(f"[profiles.{_toml_string(str(name))}]")
         lines.append(f"base_url = {_toml_string(str(raw.get('base_url', '')))}")
         lines.append(f"account = {_toml_string(str(raw.get('account', '')))}")
-        lines.append(f"backend = {_toml_string(str(raw.get('backend', 'auto')))}")
-        lines.append(f"timeout = {float(raw.get('timeout', 30.0))}")
+        lines.append(f"backend = {_toml_string(str(raw.get('backend', BackendName.AUTO)))}")
+        lines.append(f"timeout = {float(raw.get('timeout', DEFAULT_TIMEOUT))}")
         lines.append(f"verify_tls = {'true' if raw.get('verify_tls', True) else 'false'}")
         lines.append("")
     return "\n".join(lines)
 
 
 def save_profile(profile: Profile, *, make_default: bool = False, path: Path | None = None) -> Path:
-    if profile.backend not in VALID_BACKENDS:
-        raise ConfigurationError(f"Unsupported backend {profile.backend!r}")
+    try:
+        BackendName(profile.backend)
+    except ValueError as error:
+        raise ConfigurationError(f"Unsupported backend {profile.backend!r}") from error
     if profile.timeout <= 0:
         raise ConfigurationError("Timeout must be greater than zero")
     target = path or config_path()
