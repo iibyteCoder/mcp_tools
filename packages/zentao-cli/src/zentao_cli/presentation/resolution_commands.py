@@ -7,13 +7,13 @@ from pathlib import Path
 import click
 from pydantic import ValidationError
 
-from zentao_cli.adapters.files import write_json_atomic
 from zentao_cli.application import ZentaoApplication
 from zentao_cli.modules.bugs.resolution_models import Resolution, ResolveIntent, ResolveMode
 from zentao_cli.platform.operations.models import OperationResult
 
 from .context import AppContext
 from .execution import execute
+from .plan_output import ensure_output_available, plan_response, write_plan
 
 
 def register_resolution(bugs_group: click.Group) -> None:
@@ -47,8 +47,7 @@ def register_resolution(bugs_group: click.Group) -> None:
             raise click.UsageError("inspect、plan、execute 不能混用")
         if inspect_mode and plan_out:
             raise click.UsageError("inspect 不接受 plan-out")
-        if plan_out and plan_out.exists():
-            raise click.UsageError("计划输出文件已存在，请使用新路径")
+        ensure_output_available(plan_out)
         try:
             intent = ResolveIntent(
                 bug_id=bug_id,
@@ -66,10 +65,9 @@ def register_resolution(bugs_group: click.Group) -> None:
             if inspect_mode:
                 return await app.bug_ops.resolution.inspect(intent.bug_id)
             plan = await app.bug_ops.resolution.plan(intent)
-            if plan_out:
-                write_json_atomic(plan_out, plan)
+            output = write_plan(plan_out, plan)
             if execute_mode:
                 return await app.ops.apply(plan)
-            return {"plan": plan, "output": str(plan_out.resolve()) if plan_out else None}
+            return plan_response(plan, output)
 
         execute(context, "qa.bug.resolve", run)

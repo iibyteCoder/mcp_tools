@@ -10,7 +10,6 @@ from typing import TYPE_CHECKING, ParamSpec, TypeVar
 
 import click
 
-from zentao_cli.adapters.files import write_json_atomic
 from zentao_cli.domain.json import JsonObject
 from zentao_cli.modules.efforts.models import EffortInput
 from zentao_cli.modules.tasks.enums import TaskWriteAction
@@ -26,6 +25,10 @@ from zentao_cli.modules.tasks.write_specs import FIELD_SPECS, FieldKind, FieldSp
 from zentao_cli.platform.operations.models import OperationResult
 from zentao_cli.presentation.context import AppContext
 from zentao_cli.presentation.execution import execute
+from zentao_cli.presentation.plan_output import (
+    ensure_output_available,
+    write_plan,
+)
 from zentao_cli.workflows.daily.models import ExportFormat
 
 if TYPE_CHECKING:
@@ -38,8 +41,7 @@ R = TypeVar("R")
 async def finish_plan(
     app: ZentaoApplication, plan: JsonObject, output: Path | None, execute_now: bool
 ) -> OperationResult:
-    if output:
-        write_json_atomic(output, plan, overwrite=False)
+    write_plan(output, plan)
     return await app.ops.apply(plan) if execute_now else plan
 
 
@@ -183,6 +185,7 @@ def register_work(project_group: click.Group, work_group: click.Group) -> None:
         remark (use task finish for that). Without --execute only a plan is frozen:
         no write request is sent until `ops apply --plan-file` runs it.
         """
+        ensure_output_available(output)
         patch = patch_from_cli(fields)
         remark = remark_value(comment, comment_file)
 
@@ -237,6 +240,7 @@ def register_work(project_group: click.Group, work_group: click.Group) -> None:
         ZenTao itself. Without --execute only a plan is frozen: no write request
         is sent until `ops apply --plan-file` runs it.
         """
+        ensure_output_available(output)
         patch = patch_from_cli(fields)
         remark = remark_value(comment, comment_file)
         day: date | None = finished_date.date() if finished_date is not None else None
@@ -301,6 +305,8 @@ def register_work(project_group: click.Group, work_group: click.Group) -> None:
         execute_now: bool,
         effort_id: int | None = None,
     ) -> None:
+        ensure_output_available(output)
+
         async def run(app: ZentaoApplication) -> OperationResult:
             value = EffortInput.model_validate(
                 {

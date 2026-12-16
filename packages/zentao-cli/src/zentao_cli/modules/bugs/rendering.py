@@ -137,27 +137,14 @@ def render_create(data: Any) -> None:
     if not isinstance(data, dict):
         click.echo(str(data))
         return
-    payload = data.get("payload")
-    if isinstance(payload, dict):
-        precondition = data.get("precondition", {})
-        click.echo(f"Plan: {data.get('operation_id', '?')}")
-        click.echo(
-            f"Target: product {payload.get('product')} / project {payload.get('project')}"
-            f" / module {payload.get('module')} / branch {payload.get('branch')}"
-        )
-        click.echo(
-            f"Bug: type={payload.get('type')} severity={payload.get('severity')}"
-            f" pri={payload.get('pri')} assignedTo={payload.get('assignedTo') or '(none)'}"
-        )
-        click.echo(f"Title: {payload.get('title', '')}")
-        if isinstance(precondition, dict):
-            similar = precondition.get("existing_bugs", [])
-            click.echo(
-                f"Precondition: before_max_bug_id={precondition.get('before_max_bug_id')}"
-                f" existing_bugs={len(similar) if isinstance(similar, list) else 0}"
-                f" opened_build_source={precondition.get('opened_build_source')}"
-                f" assignee_evidence={precondition.get('assignee_evidence')}"
-            )
+    plan = data.get("plan")
+    if isinstance(plan, dict):
+        _show_create_plan(plan)
+        if data.get("output"):
+            click.echo(f"Plan file: {data['output']}")
+        return
+    if isinstance(data.get("payload"), dict):
+        _show_create_plan(data)
         return
     if "outcome" in data:
         click.echo(
@@ -177,3 +164,30 @@ def render_create(data: Any) -> None:
             click.echo(f"Opened action: {opened}")
         return
     click.echo(str(data))
+
+
+def _show_create_plan(plan: dict[str, Any]) -> None:
+    """Render one frozen create document; the journal keeps the exact source."""
+
+    payload = plan.get("payload")
+    click.echo(f"Plan: {plan.get('operation_id', '?')}")
+    if not isinstance(payload, dict):
+        return
+    precondition = plan.get("precondition", {})
+    click.echo(
+        f"Target: product {payload.get('product')} / project {payload.get('project')}"
+        f" / module {payload.get('module')} / branch {payload.get('branch')}"
+    )
+    click.echo(
+        f"Bug: type={payload.get('type')} severity={payload.get('severity')}"
+        f" pri={payload.get('pri')} assignedTo={payload.get('assignedTo') or '(none)'}"
+    )
+    click.echo(f"Title: {payload.get('title', '')}")
+    if isinstance(precondition, dict):
+        similar = precondition.get("existing_bugs", [])
+        click.echo(
+            f"Precondition: before_max_bug_id={precondition.get('before_max_bug_id')}"
+            f" existing_bugs={len(similar) if isinstance(similar, list) else 0}"
+            f" opened_build_source={precondition.get('opened_build_source')}"
+            f" assignee_evidence={precondition.get('assignee_evidence')}"
+        )

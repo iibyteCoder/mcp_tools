@@ -6,12 +6,12 @@ from pathlib import Path
 
 import click
 
-from zentao_cli.adapters.files import write_json_atomic
 from zentao_cli.application import ZentaoApplication
 from zentao_cli.platform.operations.models import OperationResult
 
 from .context import AppContext
 from .execution import execute
+from .plan_output import ensure_output_available, plan_response, write_plan
 
 
 def register_assignment(bugs_group: click.Group) -> None:
@@ -33,16 +33,14 @@ def register_assignment(bugs_group: click.Group) -> None:
         execute_now: bool,
     ) -> None:
         """Freeze a single-Bug assignment plan, or execute it explicitly."""
-        if plan_out and plan_out.exists():
-            raise click.UsageError("计划输出文件已存在，请使用新路径")
+        ensure_output_available(plan_out)
 
         async def run(app: ZentaoApplication) -> OperationResult:
             plan = await app.bug_ops.assignment.plan(bug_id, assignee)
-            if plan_out:
-                write_json_atomic(plan_out, plan)
+            output = write_plan(plan_out, plan)
             if execute_now:
                 return await app.ops.apply(plan)
-            return {"plan": plan, "output": str(plan_out.resolve()) if plan_out else None}
+            return plan_response(plan, output)
 
         execute(context, "qa.bug.assign", run)
 

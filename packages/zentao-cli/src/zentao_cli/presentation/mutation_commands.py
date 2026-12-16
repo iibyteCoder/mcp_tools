@@ -8,7 +8,6 @@ from uuid import UUID
 
 import click
 
-from zentao_cli.adapters.files import write_json_atomic
 from zentao_cli.application import ZentaoApplication
 from zentao_cli.domain import CommandError
 from zentao_cli.domain.errors import ErrorCode
@@ -18,6 +17,7 @@ from zentao_cli.platform.operations.models import OperationResult
 
 from .context import AppContext
 from .execution import execute, execute_local
+from .plan_output import ensure_output_available, plan_response, write_plan
 
 
 def register_mutations(system: click.Group, bugs: click.Group, ops: click.Group) -> None:
@@ -63,8 +63,7 @@ def register_mutations(system: click.Group, bugs: click.Group, ops: click.Group)
             and (int(body is not None) + int(body_file is not None) != 1)
         ):
             raise click.UsageError("必须且只能选择 body 或 body-file")
-        if plan_out and plan_out.exists():
-            raise click.UsageError("计划输出文件已存在，请使用新路径")
+        ensure_output_available(plan_out)
 
         async def run(app: ZentaoApplication) -> OperationResult:
             if inspect_mode:
@@ -79,11 +78,10 @@ def register_mutations(system: click.Group, bugs: click.Group, ops: click.Group)
                 plan = await app.bug_ops.comment.plan_document(
                     bug_id, value, attachment, edit_action=edit_action
                 )
-            if plan_out:
-                write_json_atomic(plan_out, plan)
+            output = write_plan(plan_out, plan)
             if execute_mode:
                 return await app.ops.apply(plan)
-            return {"plan": plan, "output": str(plan_out.resolve()) if plan_out else None}
+            return plan_response(plan, output)
 
         execute(context, "qa.bug.comment", run)
 

@@ -6,7 +6,6 @@ from pathlib import Path
 
 import click
 
-from zentao_cli.adapters.files import write_json_atomic
 from zentao_cli.application import ZentaoApplication
 from zentao_cli.modules.bugs.constants import (
     BUG_PRIORITY_MAX,
@@ -19,6 +18,7 @@ from zentao_cli.platform.operations.models import OperationResult
 
 from .context import AppContext
 from .execution import execute
+from .plan_output import ensure_output_available, plan_response, write_plan
 
 
 def register_creation(bugs_group: click.Group) -> None:
@@ -85,8 +85,7 @@ def register_creation(bugs_group: click.Group) -> None:
 
         if (steps is None) == (steps_file is None):
             raise click.UsageError("必须且只能选择 steps 或 steps-file")
-        if plan_out is not None and plan_out.exists():
-            raise click.UsageError("计划输出文件已存在，请使用新路径")
+        ensure_output_available(plan_out)
         if steps is not None:
             body = steps
         else:
@@ -111,14 +110,10 @@ def register_creation(bugs_group: click.Group) -> None:
 
         async def run(app: ZentaoApplication) -> OperationResult:
             plan = await app.bug_ops.creation.plan_document(draft, images)
-            if plan_out is not None:
-                write_json_atomic(plan_out, plan)
+            output = write_plan(plan_out, plan)
             if execute_mode:
                 return await app.ops.apply(plan)
-            return {
-                "plan": plan,
-                "output": str(plan_out.resolve()) if plan_out is not None else None,
-            }
+            return plan_response(plan, output)
 
         execute(context, "qa.bug.create", run)
 

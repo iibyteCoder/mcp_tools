@@ -2,11 +2,8 @@
 
 from __future__ import annotations
 
-import asyncio
 import getpass
 import sys
-from collections.abc import Awaitable, Callable
-from typing import TypeVar
 
 import click
 
@@ -25,15 +22,11 @@ from zentao_cli.application.diagnostics import (
 )
 from zentao_cli.application.facade import ZentaoApplication
 from zentao_cli.composition import diagnose
-from zentao_cli.domain import BackendCapabilities, BackendName, CommandResult
+from zentao_cli.domain import BackendCapabilities, BackendName
 from zentao_cli.domain.json import JsonObject
 
 from .context import AppContext
-from .errors import map_error
-from .execution import execute, execute_local
-from .output import emit_result
-
-T = TypeVar("T")
+from .execution import execute, execute_async, execute_local
 
 
 def register_access(root: click.Group, org: click.Group) -> None:
@@ -46,7 +39,7 @@ def register_access(root: click.Group, org: click.Group) -> None:
             report = await diagnose(context.profile, concurrency=context.concurrency)
             return report.serialized()
 
-        _execute_direct(context, "system.doctor", operation)
+        execute_async(context, "system.doctor", operation)
 
     @root.group("auth")
     def auth_group() -> None:
@@ -108,7 +101,7 @@ def register_access(root: click.Group, org: click.Group) -> None:
                 capabilities=_capabilities(result.backend),
             )
 
-        _execute_direct(context, "system.server.probe", operation)
+        execute_async(context, "system.server.probe", operation)
 
     @org.group("user")
     def user_group() -> None:
@@ -136,34 +129,9 @@ def _read_password(password_stdin: bool) -> str:
     return sys.stdin.readline().rstrip("\r\n")
 
 
-def _success(context: AppContext, command: str, data: object) -> None:
-    emit_result(
-        CommandResult.success(command, data, profile=context.profile.name),
-        json_mode=context.json_mode,
-    )
-
-
 def _store(context: AppContext, password: str) -> StoredCredential:
     store_authentication(context.profile, password)
     return StoredCredential(stored=True, profile=context.profile.name)
-
-
-def _execute_direct(
-    context: AppContext, command: str, operation: Callable[[], Awaitable[T]]
-) -> None:
-    async def run() -> T:
-        return await operation()
-
-    try:
-        data = asyncio.run(run())
-        _success(context, command, data)
-    except Exception as error:
-        mapped = map_error(error)
-        emit_result(
-            CommandResult.failure(command, mapped, profile=context.profile.name),
-            json_mode=context.json_mode,
-        )
-        raise click.exceptions.Exit(mapped.exit_code) from error
 
 
 __all__ = ["register_access"]
