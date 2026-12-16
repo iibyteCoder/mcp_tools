@@ -209,7 +209,7 @@ def register_work(project_group: click.Group, work_group: click.Group) -> None:
         "--consumed-hours",
         metavar="HOURS",
         default=str(ZERO_HOURS),
-        help="本次新增消耗工时，默认 0（回填到 consumed）",
+        help=("本次新增工时；提交时 consumed=写前累计+HOURS（禅道只认求和后的 consumed），默认 0"),
     )
     @field_options(TaskWriteAction.FINISH)
     @click.option("--plan-out", "output", type=click.Path(path_type=Path))
@@ -228,6 +228,10 @@ def register_work(project_group: click.Group, work_group: click.Group) -> None:
         **fields: object,
     ) -> None:
         """Mark a task finished with the completion remark (terminal action).
+
+        `consumed` is the pre-write accumulated total plus this run's added hours
+        (ZenTao 12.4.2 stores only the summed `consumed`), and finishing a task
+        writes no work-hour record of its own — use `work effort add` for that.
 
         finish is terminal: the task becomes done and can only be reopened from
         ZenTao itself. Without --execute only a plan is frozen: no write request

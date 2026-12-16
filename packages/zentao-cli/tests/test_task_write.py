@@ -136,9 +136,9 @@ class Vendor:
 
     def _apply(self, path: str, form: Mapping[str, str]) -> None:
         if path == f"/{TaskWriteAction.FINISH.route(TASK_ID)}":
-            hours = Decimal(form[TaskVendorField.CURRENT_CONSUMED.value])
-            consumed = Decimal(self.task[TaskVendorField.CONSUMED.value]) + hours
-            self.task[TaskVendorField.CONSUMED.value] = str(consumed)
+            # ZenTao 12.4.2 finish stores exactly the posted `consumed`; its page
+            # JS computes the sum and `currentConsumed` is only a UI helper.
+            self.task[TaskVendorField.CONSUMED.value] = form[TaskVendorField.CONSUMED.value]
             self.task[TaskVendorField.LEFT.value] = str(ZERO_HOURS)
             self.task[TaskVendorField.STATUS.value] = TaskStatus.DONE.value
             self.task[TaskVendorField.FINISHED_DATE.value] = (
@@ -278,6 +278,7 @@ async def test_finish_posts_one_declared_form_and_reads_it_back(rig: Any) -> Non
         TaskVendorField.COMMENT.value,
     }
     assert form[TaskVendorField.STATUS.value] == TaskStatus.DONE.value
+    assert form[TaskVendorField.CONSUMED.value] == str(Decimal("0.4") + Decimal("0.5"))
     assert form[TaskVendorField.CURRENT_CONSUMED.value] == "0.5"
     assert form[TaskVendorField.FINISHED_DATE.value] == finished.strftime(DATE_FORMAT)
     assert form[TaskVendorField.COMMENT.value] == _REMARK
@@ -286,12 +287,53 @@ async def test_finish_posts_one_declared_form_and_reads_it_back(rig: Any) -> Non
     assert result["outcome"] == TaskWriteOutcome.FINISHED
     assert result["status"] == TaskStatus.DONE
     assert result["expected"]["consumed"] == str(Decimal("0.4") + Decimal("0.5"))
+    assert vendor.task[TaskVendorField.CONSUMED.value] == str(Decimal("0.4") + Decimal("0.5"))
     assert result["expected"]["remaining"] == str(ZERO_HOURS)
     assert result["expected"]["finished_date"] == finished.strftime(DATE_FORMAT)
     assert result["action_id"] == int(max(vendor.actions))
 
     await ops.apply(plan)
     assert len(vendor.posts) == 1
+
+
+async def test_finish_posting_stale_consumed_is_a_verification_failure(
+    rig: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Regression: 12.4.2 ignores currentConsumed, so a stale base must be caught."""
+
+    services, ops, vendor = rig()
+    engine = services.task_writes
+    original_fields = engine._fields
+
+    def stale_consumed(plan: Any) -> Mapping[str, str]:
+        fields = dict(original_fields(plan))
+        if plan.action is TaskWriteAction.FINISH:
+            fields[TaskVendorField.CONSUMED.value] = plan.before.form[
+                TaskVendorField.CONSUMED.value
+            ]
+        return fields
+
+    monkeypatch.setattr(engine, "_fields", stale_consumed)
+    plan = await engine.plan(
+        TASK_ID,
+        TaskWriteAction.FINISH,
+        TaskWritePatch(),
+        _REMARK,
+        finished_date=date(2026, 12, 16),
+        consumed_hours=Decimal("0.5"),
+    )
+
+    with pytest.raises(CommandError) as error:
+        await ops.apply(plan)
+
+    assert error.value.code == OperationError.VERIFICATION_FAILED
+    assert len(vendor.posts) == 1
+    path, form = vendor.posts[0]
+    assert path == f"/{TaskWriteAction.FINISH.route(TASK_ID)}"
+    # The bug's wire value: stale base consumed, with currentConsumed only as UI noise.
+    assert form[TaskVendorField.CONSUMED.value] == "0.4"
+    assert form[TaskVendorField.CURRENT_CONSUMED.value] == "0.5"
+    assert vendor.task[TaskVendorField.CONSUMED.value] == "0.4"
 
 
 async def test_edit_posts_patch_and_edit_remark_once(rig: Any) -> None:

@@ -167,6 +167,13 @@ class TaskWriteEngine:
         )
 
     async def readback(self, plan: TaskWritePlan, record: JournalRecord) -> JsonObject | None:
+        """Field-level verification after one POST.
+
+        A mismatch here means the form was already submitted but the target state
+        did not follow ("partially applied"): the engine never resends, it reports
+        a failed check and the journal keeps the uncertain state for `ops verify`.
+        """
+
         after = await self.port.snapshot(plan.target_id)
         before_action_ids = tuple(
             record.get("before_action_ids", [action.id for action in plan.before.actions])
@@ -228,9 +235,12 @@ class TaskWriteEngine:
             if plan.finished_date is None:
                 raise CommandError(OperationError.INVALID_PLAN, "finish plan 缺少完成日期")
             fields[TaskVendorField.FINISHED_DATE.value] = plan.finished_date.strftime(DATE_FORMAT)
-            fields[TaskVendorField.CURRENT_CONSUMED.value] = hours_text(
-                ZERO_HOURS if plan.consumed_hours is None else plan.consumed_hours
-            )
+            hours = ZERO_HOURS if plan.consumed_hours is None else plan.consumed_hours
+            # ZenTao 12.4.2 stores exactly the posted `consumed`; its finish page JS
+            # submits the summed value while `currentConsumed` is UI-only, so the
+            # absolute total (base + hours) is what must go on the wire.
+            fields[TaskVendorField.CONSUMED.value] = hours_text(plan.before.task.consumed + hours)
+            fields[TaskVendorField.CURRENT_CONSUMED.value] = hours_text(hours)
         return fields
 
     def _state_matches(self, plan: TaskWritePlan, after: TaskPrecondition) -> bool:
