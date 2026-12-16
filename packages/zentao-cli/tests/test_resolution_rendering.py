@@ -1,4 +1,26 @@
+from zentao_cli.modules.bugs.adapters.detail import RESOLUTION_LABELS
+from zentao_cli.modules.bugs.models import BugAction
 from zentao_cli.modules.bugs.rendering import render_resolution, render_view
+from zentao_cli.modules.bugs.resolution_models import Resolution
+from zentao_cli.rendering.bugs import _action
+
+
+def test_resolution_labels_cover_every_enum_member() -> None:
+    """A label table key must be exactly the vendor value of one enum member."""
+
+    assert set(RESOLUTION_LABELS) == {resolution.value for resolution in Resolution}
+
+
+def test_duplicate_resolution_is_labelled_and_rendered() -> None:
+    """Regression: the table used to key "duplicated" while the wire value is "duplicate"."""
+
+    assert RESOLUTION_LABELS[Resolution.DUPLICATE.value] == "重复 Bug"
+
+    rendered = _action(
+        BugAction(action="resolved", extra=Resolution.DUPLICATE.value, extra_text="")
+    )
+    assert "重复 Bug" in rendered
+    assert "`duplicate`" in rendered
 
 
 def test_frozen_resolution_is_reviewable_in_terminal(capsys):

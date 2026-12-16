@@ -22,6 +22,7 @@ from zentao_cli.modules.bugs.models import (
     BugStatus,
     HistoryChange,
 )
+from zentao_cli.modules.bugs.resolution_models import Resolution
 from zentao_cli.modules.catalog.models import EntityReference, PersonReference
 
 ACTION_LABELS: dict[str, str] = {
@@ -36,14 +37,14 @@ ACTION_LABELS: dict[str, str] = {
     BugActionType.LINKED_TO_BUILD: "关联版本",
 }
 
-RESOLUTION_LABELS = {
-    "fixed": "已修复",
-    "bydesign": "设计如此",
-    "duplicated": "重复 Bug",
-    "external": "外部原因",
-    "postponed": "延期处理",
-    "willnotfix": "不予解决",
-    "notrepro": "无法重现",
+RESOLUTION_LABELS: dict[str, str] = {
+    Resolution.FIXED: "已修复",
+    Resolution.BY_DESIGN: "设计如此",
+    Resolution.DUPLICATE: "重复 Bug",
+    Resolution.EXTERNAL: "外部原因",
+    Resolution.POSTPONED: "延期处理",
+    Resolution.WILL_NOT_FIX: "不予解决",
+    Resolution.NOT_REPRO: "无法重现",
 }
 
 STATUS_LABELS: dict[str, str] = {
