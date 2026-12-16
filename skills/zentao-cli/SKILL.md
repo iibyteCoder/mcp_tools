@@ -1,6 +1,6 @@
 ---
 name: zentao-cli
-description: 使用本地 zentao-cli 查询、导出、创建禅道 Bug 与查询任务、工时，生成日报，诊断认证与 Session，并通过冻结计划执行已获授权的 Bug 创建、指派、解决和备注写入。适用于项目、产品、版本目录、Bug 创建表单与受限 Raw GET。
+description: 使用本地 zentao-cli 查询、导出、创建禅道 Bug 与查询任务、工时，生成日报，诊断认证与 Session，并通过冻结计划执行已获授权的 Bug 创建、指派、解决、备注写入与任务编辑/完成（finish）。适用于项目、产品、版本目录、Bug 创建表单与受限 Raw GET。
 ---
 
 # 禅道 CLI 操作
@@ -225,14 +225,29 @@ zentao-cli --profile company --json ops verify OPERATION_UUID
 
 超时、部分上传、进程中断后先 `ops show/verify`，禁止盲目重发。`ops resume UUID` 只继续尚未写入的备注计划，或核验已发送的步骤；不自动重传未知图片，不跨进程恢复 album，不自动删除孤立图片。每次新 plan 是新的业务意图，不能用它掩盖不确定的旧请求。确需在已查明失败原因后重新提交时，保留旧操作记录并说明已发生及未确定的副作用。
 
+## 任务写操作
+
+`project task edit <id>` 用字段补丁改任务，也可只写一条独立备注；`project task finish <id>` 是终态动作：任务变 `done`、完成备注必填，之后只能在禅道侧重新激活。两者默认只冻结计划，`ops apply --plan-file` 或 `--execute` 才发送一次 POST；执行前确认用户授权覆盖具体任务 ID 与内容，本会话已有明确授权继续有效。字段表、动作表、载荷与错误码见[任务写入](references/task-write.md)。
+
+```powershell
+zentao-cli --profile company --json project task finish 54084 `
+  --comment-file done.md --finished-date 2026-12-16 --consumed-hours 0 --plan-out finish-plan.json
+zentao-cli --profile company --json ops apply --plan-file finish-plan.json
+zentao-cli --profile company --json project task edit 54084 --comment "已核对任务范围" --plan-out edit-plan.json
+```
+
+- `edit` 接受 `--name`、`--description-file`、`--assigned-to`、`--pri`、`--estimate`、`--remaining`、`--real-started`、`--deadline` 八个字段；`finish` 只接受 `--assigned-to`，完成日期与新增消耗走 `--finished-date`（默认当天）和 `--consumed-hours`（默认 0），其余字段不是它的参数（传入即用法错误）。计划阶段失败一律零 POST。
+- 状态不能当字段改：命令不提供 `--status`，状态只能由动作命令改变。
+- apply 前重读同一份快照，漂移返回 `PRECONDITION_FAILED`；回读按补丁值与动作期望（`finish` 校验 `status/finishedDate/consumed/left` 和新 `finished` 历史备注）判定，不符返回 `WRITE_VERIFICATION_FAILED`。
+- 幂等：目标态已满足（已 `done`，或字段已等于目标且无新备注）在计划阶段判 `already_satisfied` 且零 POST；同一计划重复 apply 只回读核验。POST 超时先回读，达成目标态才算成功，否则 `WRITE_OUTCOME_UNKNOWN`，均不重发。
+- 只有单人根任务且状态为 `wait/doing/pause` 可写；多人、子任务、`closed/cancel` 返回 `TASK_WRITE_UNSUPPORTED`。finish 是终态写入，不可自动回滚。
+
 ## 任务、工时与日报
 
 ```powershell
 # 默认查询指派给当前账号的可见任务；也可指定项目和指派账号
 zentao-cli --profile company --json project task list --project-id 494 --assigned-to me --limit 100
 zentao-cli --profile company --json project task inspect 123
-zentao-cli --profile company --json project task edit 123 --remaining 4 `
-  --description-file task-description.txt --plan-out task-plan.json
 zentao-cli --profile company --json work effort list --task-id 123 --account your-account --date 2026-09-04
 zentao-cli --profile company --json work effort add --task-id 123 --date 2026-09-04 `
   --hours 2.5 --remaining 4 --content "完成接口排查" --plan-out effort-plan.json
@@ -243,9 +258,9 @@ zentao-cli --profile company --json work daily export --task-id 123 --task-id 45
   --date 2026-09-04 --format markdown --output .zentao/tasks/<task-id>/runs/<run-id>/daily.md
 ```
 
-任务编辑、工时新增和工时编辑默认只生成计划；使用 `ops apply --plan-file` 或显式 `--execute` 执行前，核对当前用户授权覆盖具体任务、记录、日期和内容。缺少这些信息时先完成只读查询和可审阅计划，再问缺失的业务信息，不把 CLI 能执行当作用户授权。已有明确授权继续有效。
+工时新增和工时编辑默认只生成计划；使用 `ops apply --plan-file` 或显式 `--execute` 执行前，核对当前用户授权覆盖具体任务、记录、日期和内容。缺少这些信息时先完成只读查询和可审阅计划，再问缺失的业务信息，不把 CLI 能执行当作用户授权。已有明确授权继续有效。
 
-任务正文使用 `project task edit ID --description-file FILE --plan-out PLAN`。当前写入支持 Legacy 12.4.2 的单人根任务；任务编辑要求 wait/doing/pause，工时写入拒绝 closed/cancel。多人及父子任务写入、REST 任务/工时未支持。`remaining` 是重新估计；服务端可能联动状态和指派，核对计划 effects。日报支持 `--project-id`、`--task-id`；不指定范围则枚举可见项目。`complete: false` 时 `hours` 只是部分读取记录之和，不能当作全日总工时；读取范围不涵盖不可见项目。
+任务与工时写入都支持 Legacy 12.4.2 的单人根任务；工时写入拒绝 closed/cancel。多人及父子任务写入、REST 任务/工时未支持。`remaining` 是重新估计；服务端可能联动状态和指派，核对计划 effects。日报支持 `--project-id`、`--task-id`；不指定范围则枚举可见项目。`complete: false` 时 `hours` 只是部分读取记录之和，不能当作全日总工时；读取范围不涵盖不可见项目。
 
 `work effort edit` 仅允许修改本人记录。剩余工时是显式估计，不从原估计机械扣减已用工时。工时使用 Decimal，日报按工作日期和作者汇总，不能用记录创建时间代替工作日期。日报可重复指定 `--project-id` 或 `--task-id`；未指定时覆盖可见项目，需在报告中如实说明查询范围。后端不支持的写入显式失败，不能用 Raw 路由规避。未知写入结果先 `ops show` 和 `ops verify`，不生成新计划掩盖旧请求。
 

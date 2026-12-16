@@ -1,6 +1,6 @@
 # zentao-cli
 
-面向用户、脚本和智能体的禅道 CLI 3.2.0。按业务领域组织命令，支持 Bug 查询、证据导出、稳定账号指派与安全创建、任务查看和编辑、工时登记与本人记录编辑、每日工作汇总。写操作共享冻结计划、操作记录和业务回读核验。
+面向用户、脚本和智能体的禅道 CLI 3.3.0。按业务领域组织命令，支持 Bug 查询、证据导出、稳定账号指派与安全创建、任务查看、编辑与完成、工时登记与本人记录编辑、每日工作汇总。写操作共享冻结计划、操作记录和业务回读核验。
 
 当前已在禅道 12.4.2 Legacy Session API 上完成真实只读验证。REST v1 adapter 已隔离，但尚无真实新版环境验收，且明确报告不支持 Bug workflow。
 
@@ -47,7 +47,7 @@ org user me
 project project list
 product product list
 project build list
-project task list|show|inspect|edit
+project task list|show|inspect|edit|finish
 work effort list|add|edit
 work daily show|export
 qa bug list|show|export|options|create|assign|resolve|comment
@@ -245,8 +245,12 @@ zentao-cli --profile company --json ops verify OPERATION_UUID
 ```powershell
 zentao-cli --profile company --json project task list --project-id 494 --limit 100
 zentao-cli --profile company --json project task inspect 123
-zentao-cli --profile company --json project task edit 123 --description-file task.md --plan-out content-plan.json
-zentao-cli --profile company --json project task edit 123 --remaining 4 --plan-out task-plan.json
+zentao-cli --profile company --json project task edit 123 --name "新标题" --assigned-to account `
+  --pri 2 --estimate 12 --remaining 8 --real-started 2026-12-16 --deadline 2026-12-20 `
+  --description-file task.md --comment "调整任务范围" --plan-out task-plan.json
+zentao-cli --profile company --json project task finish 123 --comment-file done.md `
+  --finished-date 2026-12-16 --consumed-hours 0 --plan-out finish-plan.json
+zentao-cli --profile company --json ops apply --plan-file finish-plan.json
 zentao-cli --profile company --json work effort list --task-id 123 --account your-account --date 2026-09-04
 zentao-cli --profile company --json work effort add --task-id 123 --date 2026-09-04 `
   --hours 2.5 --remaining 4 --content "完成接口排查" --plan-out effort-plan.json
@@ -256,11 +260,13 @@ zentao-cli --profile company --json work daily export --task-id 123 --date 2026-
   --format markdown --output daily.md
 ```
 
-任务编辑、工时新增和本人记录编辑默认生成计划，显式 `--execute` 才执行。工时写入要求明确填写剩余工时估计，不会把已用工时机械地从旧估计中扣除。`work effort edit EFFORT_ID` 使用与新增相同的任务、日期、工时和工作内容参数，仅允许编辑当前账号自己的记录。日报按工作日期和作者汇总指定项目或任务范围；未指定范围时查询可见项目；多任务工时以 Decimal 累加，不根据记录创建时间推断工作日期。后端不支持的行为显式失败。新增任务和工时能力的真实服务覆盖以本次验收报告为准。
+任务编辑、任务完成、工时新增和本人记录编辑默认生成计划，显式 `--execute` 才执行。`project task edit` 接受 `--name`、`--description-file`、`--assigned-to`、`--pri 1-4`、`--estimate`、`--remaining`、`--real-started`、`--deadline`，并可用 `--comment/--comment-file` 只写一条独立备注；`project task finish` 是终态动作，任务变 `done`、完成备注必填（`--comment` 或 `--comment-file`），完成日期默认当天、`--consumed-hours` 默认 0 并回填到 `consumed`，完成后只能在禅道侧重新激活。`finish` 只接受 `--assigned-to`，其余字段不是它的参数。两者计划 schema 为 `zentao-cli.task-write/v1`：计划阶段零 POST，apply 前重读快照，回读按补丁值与动作期望校验，目标态已满足时返回 `already_satisfied` 且零 POST，POST 超时先回读不重发；命令不提供 `--status`，状态只能由动作命令改变。旧 `zentao-cli.task-plan/v1` 记录仍可 `ops verify`/`ops resume`。
+
+工时写入要求明确填写剩余工时估计，不会把已用工时机械地从旧估计中扣除。`work effort edit EFFORT_ID` 使用与新增相同的任务、日期、工时和工作内容参数，仅允许编辑当前账号自己的记录。日报按工作日期和作者汇总指定项目或任务范围；未指定范围时查询可见项目；多任务工时以 Decimal 累加，不根据记录创建时间推断工作日期。后端不支持的行为显式失败。新增任务和工时能力的真实服务覆盖以本次验收报告为准。
 
 任务列表默认筛选本人，`--assigned-to all` 查询全部指派人。日报枚举全部状态和指派人的任务，再按工时作者筛选，防止漏掉已转派、已关闭任务。`complete: false` 表示范围内存在失败或截断，`hours` 只是已读取记录的合计。范围仅涵盖账号可见数据。
 
-当前写入适配器针对 Legacy 12.4.2：任务编辑支持未开始、进行中或暂停的单人根任务；工时写入不支持多人、父子任务及已关闭/取消任务。任务状态和指派可能随剩余工时发生服务端联动，计划展示影响，执行后核验。REST 的任务/工时暂未实现。客户端使用 Decimal；禅道数据库使用 FLOAT，任意精度不能保证，回读不符时不标记成功。没有执行真实任务或工时写入验收。
+当前写入适配器针对 Legacy 12.4.2：任务编辑与完成支持未开始、进行中或暂停的单人根任务；工时写入不支持多人、父子任务及已关闭/取消任务。任务状态和指派可能随剩余工时发生服务端联动，计划展示影响，执行后核验。REST 的任务/工时暂未实现。客户端使用 Decimal；禅道数据库使用 FLOAT，任意精度不能保证，回读不符时不标记成功。没有执行真实任务或工时写入验收。
 
 ## 安全 Raw 读取
 
