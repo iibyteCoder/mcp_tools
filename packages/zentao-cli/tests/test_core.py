@@ -588,6 +588,7 @@ def test_cli_show_supports_full_and_raw_views_in_response_envelope(
                 None,
                 None,
                 None,
+                None,
             )
 
         async def __aexit__(self, *args: object) -> None:

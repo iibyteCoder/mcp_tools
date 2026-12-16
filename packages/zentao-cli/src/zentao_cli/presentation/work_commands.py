@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from datetime import date, datetime
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import TYPE_CHECKING, ParamSpec, TypeVar
 
@@ -12,8 +13,16 @@ import click
 from zentao_cli.adapters.files import write_json_atomic
 from zentao_cli.domain.json import JsonObject
 from zentao_cli.modules.efforts.models import EffortInput
+from zentao_cli.modules.tasks.enums import TaskWriteAction
 from zentao_cli.modules.tasks.limits import DEFAULT_TASK_LIMIT, MAX_TASKS_PER_PROJECT
-from zentao_cli.modules.tasks.models import TaskEdit
+from zentao_cli.modules.tasks.write_models import (
+    DATE_FORMAT,
+    MAX_PRIORITY,
+    MIN_PRIORITY,
+    ZERO_HOURS,
+    TaskWritePatch,
+)
+from zentao_cli.modules.tasks.write_specs import FIELD_SPECS, FieldKind, FieldSpec, action_spec
 from zentao_cli.platform.operations.models import OperationResult
 from zentao_cli.presentation.context import AppContext
 from zentao_cli.presentation.execution import execute
@@ -34,10 +43,87 @@ async def finish_plan(
     return await app.ops.apply(plan) if execute_now else plan
 
 
+def apply_field_option(spec: FieldSpec, function: Callable[P, R]) -> Callable[P, R]:
+    """Declare one field option from its spec: name, value type and help text."""
+    name = f"--{spec.field.option}"
+    match spec.kind:
+        case FieldKind.DATE:
+            return click.option(
+                name,
+                spec.field.key,
+                type=click.DateTime(formats=[DATE_FORMAT]),
+                help=spec.help,
+            )(function)
+        case FieldKind.PRIORITY:
+            return click.option(
+                name,
+                spec.field.key,
+                type=click.IntRange(MIN_PRIORITY, MAX_PRIORITY),
+                help=spec.help,
+            )(function)
+        case FieldKind.HOURS:
+            return click.option(name, spec.field.key, metavar="HOURS", help=spec.help)(function)
+        case FieldKind.FILE:
+            return click.option(
+                name,
+                spec.field.key,
+                type=click.Path(path_type=Path, exists=True, dir_okay=False),
+                help=spec.help,
+            )(function)
+        case FieldKind.TEXT:
+            return click.option(name, spec.field.key, help=spec.help)(function)
+
+
+def field_options(action: TaskWriteAction) -> Callable[[Callable[P, R]], Callable[P, R]]:
+    """Every option an action accepts, generated from the declared field table."""
+    spec = action_spec(action)
+
+    def decorate(function: Callable[P, R]) -> Callable[P, R]:
+        for field_spec in FIELD_SPECS:
+            if spec.allows(field_spec.field):
+                function = apply_field_option(field_spec, function)
+        return function
+
+    return decorate
+
+
+def patch_from_cli(values: Mapping[str, object]) -> TaskWritePatch:
+    """Convert generated CLI values into the typed patch; file inputs become text."""
+    data: dict[str, object] = {}
+    for spec in FIELD_SPECS:
+        value = values.get(spec.field.key)
+        if value is None:
+            continue
+        match spec.kind:
+            case FieldKind.FILE:
+                data[spec.field.key] = Path(str(value)).read_text(encoding="utf-8")
+            case FieldKind.DATE:
+                data[spec.field.key] = value.date() if isinstance(value, datetime) else value
+            case _:
+                data[spec.field.key] = value
+    return TaskWritePatch.model_validate(data)
+
+
+def remark_value(comment: str | None, comment_file: Path | None) -> str | None:
+    """Inline or file-based remark; both at once is ambiguous usage."""
+    if comment_file is not None:
+        if comment is not None:
+            raise click.UsageError("--comment 与 --comment-file 只能提供一个")
+        return comment_file.read_text(encoding="utf-8")
+    return comment
+
+
+def hours_value(text: str) -> Decimal:
+    try:
+        return Decimal(text)
+    except InvalidOperation as error:
+        raise click.BadParameter(f"无法解析工时：{text}", param_hint="--consumed-hours") from error
+
+
 def register_work(project_group: click.Group, work_group: click.Group) -> None:
     @project_group.group("task")
     def task_group() -> None:
-        """Inspect and edit tasks."""
+        """Inspect, edit and finish tasks."""
 
     @task_group.command("list")
     @click.option("--project-id", type=click.IntRange(min=1))
@@ -71,39 +157,99 @@ def register_work(project_group: click.Group, work_group: click.Group) -> None:
 
     @task_group.command("edit")
     @click.argument("task_id", type=click.IntRange(min=1))
-    @click.option("--name")
-    @click.option("--assigned-to")
-    @click.option("--remaining", help="Explicit remaining-hour estimate")
+    @click.option("--comment", help="编辑动作备注（可只写备注，不改任何字段）")
     @click.option(
-        "--description-file", type=click.Path(path_type=Path, exists=True, dir_okay=False)
+        "--comment-file",
+        type=click.Path(path_type=Path, exists=True, dir_okay=False),
+        help="从 UTF-8 文件读取编辑动作备注",
     )
+    @field_options(TaskWriteAction.EDIT)
     @click.option("--plan-out", "output", type=click.Path(path_type=Path))
     @click.option("--execute", "execute_now", is_flag=True)
     @click.pass_obj
     def task_edit(
         context: AppContext,
+        /,
         task_id: int,
-        name: str | None,
-        assigned_to: str | None,
-        remaining: str | None,
+        comment: str | None,
+        comment_file: Path | None,
         output: Path | None,
         execute_now: bool,
-        description_file: Path | None,
+        **fields: object,
     ) -> None:
+        """Patch declared task fields and optionally record an edit remark.
+
+        The comment belongs to the edit action itself; it is not a completion
+        remark (use task finish for that). Without --execute only a plan is frozen:
+        no write request is sent until `ops apply --plan-file` runs it.
+        """
+        patch = patch_from_cli(fields)
+        remark = remark_value(comment, comment_file)
+
         async def run(app: ZentaoApplication) -> OperationResult:
-            value = TaskEdit.model_validate(
-                {
-                    "name": name,
-                    "assigned_to": assigned_to,
-                    "remaining": remaining,
-                    "description": description_file.read_text(encoding="utf-8")
-                    if description_file
-                    else None,
-                }
-            )
-            return await finish_plan(app, await app.tasks.plan(task_id, value), output, execute_now)
+            plan = await app.task_writes.plan(task_id, TaskWriteAction.EDIT, patch, remark)
+            return await finish_plan(app, plan, output, execute_now)
 
         execute(context, "project.task.edit", run)
+
+    @task_group.command("finish")
+    @click.argument("task_id", type=click.IntRange(min=1))
+    @click.option("--comment", help="完成备注（必填，与 --comment-file 二选一）")
+    @click.option(
+        "--comment-file",
+        type=click.Path(path_type=Path, exists=True, dir_okay=False),
+        help="从 UTF-8 文件读取完成备注（必填，与 --comment 二选一）",
+    )
+    @click.option(
+        "--finished-date",
+        type=click.DateTime(formats=[DATE_FORMAT]),
+        help=f"完成日期，默认当天（{DATE_FORMAT}）",
+    )
+    @click.option(
+        "--consumed-hours",
+        metavar="HOURS",
+        default=str(ZERO_HOURS),
+        help="本次新增消耗工时，默认 0（回填到 consumed）",
+    )
+    @field_options(TaskWriteAction.FINISH)
+    @click.option("--plan-out", "output", type=click.Path(path_type=Path))
+    @click.option("--execute", "execute_now", is_flag=True)
+    @click.pass_obj
+    def task_finish(
+        context: AppContext,
+        /,
+        task_id: int,
+        comment: str | None,
+        comment_file: Path | None,
+        finished_date: datetime | None,
+        consumed_hours: str,
+        output: Path | None,
+        execute_now: bool,
+        **fields: object,
+    ) -> None:
+        """Mark a task finished with the completion remark (terminal action).
+
+        finish is terminal: the task becomes done and can only be reopened from
+        ZenTao itself. Without --execute only a plan is frozen: no write request
+        is sent until `ops apply --plan-file` runs it.
+        """
+        patch = patch_from_cli(fields)
+        remark = remark_value(comment, comment_file)
+        day: date | None = finished_date.date() if finished_date is not None else None
+        hours = hours_value(consumed_hours)
+
+        async def run(app: ZentaoApplication) -> OperationResult:
+            plan = await app.task_writes.plan(
+                task_id,
+                TaskWriteAction.FINISH,
+                patch,
+                remark,
+                finished_date=day,
+                consumed_hours=hours,
+            )
+            return await finish_plan(app, plan, output, execute_now)
+
+        execute(context, "project.task.finish", run)
 
     @work_group.group("effort")
     def effort_group() -> None:

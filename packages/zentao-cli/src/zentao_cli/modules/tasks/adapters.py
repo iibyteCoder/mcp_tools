@@ -1,9 +1,12 @@
 """ZenTao OSS 12.4.2 task contracts (upstream 93581b34).
 
 Source: https://github.com/easysoft/zentaopms/tree/93581b34b4edd3d42ab509cb401b946e562afcac/module/task
-Task edit is a full form: preserve server defaults and reject multiple-person tasks.
+Task edit and finish are full forms: preserve server defaults, reject
+multiple-person tasks and post exactly the declared field set.
 """
 
+from collections.abc import Mapping
+from typing import Final
 from urllib.parse import urlencode
 
 from pydantic import JsonValue
@@ -15,9 +18,33 @@ from zentao_cli.adapters.ports import BackendPort
 from zentao_cli.domain import ApiError, BackendName, CommandError
 from zentao_cli.domain.json import JsonObject, parse_json_object
 
-from .enums import TaskError
+from .enums import TaskActionField, TaskError, TaskField, TaskVendorField, TaskWriteAction
 from .limits import DEFAULT_TASK_LIMIT, MAX_TASKS_PER_PROJECT, TASK_PAGE_SIZE
-from .models import Task, TaskEdit, TaskPrecondition
+from .models import Task, TaskAction, TaskEdit, TaskPrecondition
+from .write_models import EMPTY_DATE
+from .write_specs import TASK_FORM_FIELDS, action_spec
+
+_TASK_KEY: Final = "task"
+_ACTIONS_KEY: Final = "actions"
+
+# Vendor defaults for keys the JSON view may omit; the form needs every key.
+_FORM_DEFAULTS: Final[Mapping[TaskVendorField, str]] = {
+    TaskVendorField.MODULE: "0",
+    TaskVendorField.STORY: "0",
+    TaskVendorField.PARENT: "0",
+    TaskVendorField.TYPE: "devel",
+    TaskVendorField.PRI: "3",
+    TaskVendorField.EST_STARTED: EMPTY_DATE,
+    TaskVendorField.DEADLINE: EMPTY_DATE,
+}
+
+# TaskEdit field -> vendor key; the v1 edit path keeps its original payload.
+_LEGACY_EDIT_FIELDS: Final[Mapping[TaskField, TaskVendorField]] = {
+    TaskField.NAME: TaskVendorField.NAME,
+    TaskField.ASSIGNED_TO: TaskVendorField.ASSIGNED_TO,
+    TaskField.REMAINING: TaskVendorField.LEFT,
+    TaskField.DESCRIPTION: TaskVendorField.DESC,
+}
 
 
 def rows(value: JsonValue) -> list[JsonObject]:
@@ -51,6 +78,27 @@ def task_model(raw: JsonObject) -> Task:
             "opened_by": raw.get("openedBy", ""),
         }
     )
+
+
+def action_model(raw: JsonObject) -> TaskAction:
+    try:
+        return TaskAction(
+            id=int(str(raw[TaskActionField.ID.value])),
+            actor=str(raw.get(TaskActionField.ACTOR.value, "")),
+            action=str(raw.get(TaskActionField.ACTION.value, "")),
+            comment=str(raw.get(TaskActionField.COMMENT.value, "")),
+        )
+    except (KeyError, TypeError, ValueError) as error:
+        raise ApiError("Task action record is malformed") from error
+
+
+def form_fields(raw: JsonObject) -> dict[str, str]:
+    """The whole editable form: server values, declared defaults, never "None"."""
+    fields: dict[str, str] = {}
+    for key in TASK_FORM_FIELDS:
+        value = raw.get(key.value)
+        fields[key.value] = str(value if value is not None else _FORM_DEFAULTS.get(key, ""))
+    return fields
 
 
 class LegacyTaskAdapter:
@@ -101,43 +149,18 @@ class LegacyTaskAdapter:
 
     async def snapshot(self, task_id: int) -> TaskPrecondition:
         document = await self.get(f"task-view-{task_id}.json")
-        value = document.get("task")
+        value = document.get(_TASK_KEY)
         if not isinstance(value, dict):
             raise ApiError("Task response is absent or target mismatched")
         task = task_model(value)
         if task.id != task_id:
             raise ApiError("Task response is absent or target mismatched")
-        defaults = {
-            "module": "0",
-            "story": "0",
-            "parent": "0",
-            "type": "devel",
-            "pri": "3",
-            "estStarted": "0000-00-00",
-            "deadline": "0000-00-00",
-        }
-        names = (
-            "name",
-            "project",
-            "module",
-            "story",
-            "parent",
-            "type",
-            "pri",
-            "status",
-            "assignedTo",
-            "estimate",
-            "consumed",
-            "left",
-            "estStarted",
-            "deadline",
-            "lastEditedDate",
-        )
-        fields = {key: str(value.get(key, defaults.get(key, ""))) for key in names}
+        raw_actions = document.get(_ACTIONS_KEY) or {}
         return TaskPrecondition(
             task=task,
-            form=fields,
+            form=form_fields(value),
             multiple=bool(value.get("team") or document.get("team")),
+            actions=tuple(action_model(row) for row in rows(raw_actions)),
         )
 
     async def list(self, project_id: int, limit: int = DEFAULT_TASK_LIMIT) -> list[Task]:
@@ -170,8 +193,31 @@ class LegacyTaskAdapter:
         raise CommandError(TaskError.READ_LIMIT_EXCEEDED, "Task pagination exceeds bound")
 
     async def edit(self, task_id: int, before: TaskPrecondition, edit: TaskEdit) -> None:
+        """v1 edit transport: plan-time form plus the unchanged field subset."""
         fields = dict(before.form)
-        names = {"assigned_to": "assignedTo", "remaining": "left", "description": "desc"}
-        for name, value in edit.model_dump(mode="json", exclude_none=True).items():
-            fields[names.get(name, name)] = str(value)
-        await self.post(f"task-edit-{task_id}.json", fields)
+        for field, vendor in _LEGACY_EDIT_FIELDS.items():
+            value = getattr(edit, field.key)
+            if value is not None:
+                fields[vendor.value] = str(value)
+        await self.post(TaskWriteAction.EDIT.route(task_id), fields)
+
+    async def submit_task_form(
+        self,
+        task_id: int,
+        action: TaskWriteAction,
+        fields: Mapping[str, str],
+        comment: str,
+    ) -> None:
+        """Post one declared form: current server values, action defaults, changes."""
+        spec = action_spec(action)
+        before = await self.snapshot(task_id)
+        payload = {
+            key.value: before.form[key.value]
+            for key in spec.form_fields
+            if key.value in before.form
+        }
+        payload.update({key.value: value for key, value in spec.fixed_fields.items()})
+        payload.update(fields)
+        if comment:
+            payload[TaskVendorField.COMMENT.value] = comment
+        await self.post(action.route(task_id), payload)

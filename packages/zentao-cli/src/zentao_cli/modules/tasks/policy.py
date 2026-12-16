@@ -1,12 +1,40 @@
-"""Task edit eligibility shared by inspection and plan creation."""
+"""Task write eligibility and Legacy state derivation shared by planning and verify."""
+
+from decimal import Decimal
+from typing import Final
 
 from .enums import TaskStatus
-from .models import TaskPrecondition
+from .models import Task, TaskPrecondition
+
+OPEN_STATUSES: Final = frozenset({TaskStatus.WAIT, TaskStatus.DOING, TaskStatus.PAUSE})
+
+
+def shape_rejection(before: TaskPrecondition) -> str | None:
+    """Multi-person and sub-task targets are never written by this CLI."""
+    if before.multiple or before.task.parent_id != 0:
+        return "Only single-person root tasks support writes"
+    return None
+
+
+def status_rejection(before: TaskPrecondition) -> str | None:
+    """A write changes an open task; closed/cancelled targets are terminal."""
+    if before.task.status not in OPEN_STATUSES:
+        return "Only an open task can be written"
+    return None
 
 
 def edit_rejection(before: TaskPrecondition) -> str | None:
-    if before.multiple or before.task.parent_id != 0:
-        return "Only single-person root tasks support edits"
-    if before.task.status not in {TaskStatus.WAIT, TaskStatus.DOING, TaskStatus.PAUSE}:
-        return "Edit requires an open task"
-    return None
+    """The v1 edit guard: identical conditions, wording kept for old callers."""
+    return shape_rejection(before) or status_rejection(before)
+
+
+def expected_state(task: Task, remaining: Decimal | None) -> tuple[TaskStatus, Decimal]:
+    """Derive Legacy behavior, including early v1 plans without expected fields."""
+    status = task.status
+    effective_remaining = task.remaining if remaining is None else remaining
+    if task.status == TaskStatus.WAIT:
+        if task.consumed > 0 and effective_remaining > 0:
+            status = TaskStatus.DOING
+        elif task.consumed == 0 and effective_remaining == task.remaining and task.estimate > 0:
+            effective_remaining = task.estimate
+    return status, effective_remaining

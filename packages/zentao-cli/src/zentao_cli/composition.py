@@ -77,6 +77,7 @@ class ApplicationRuntime:
             raw=RawService(self._client),
             ops=OperationService(store, registry),
             tasks=work.tasks,
+            task_writes=work.task_writes,
             efforts=work.efforts,
             effort_edits=work.effort_edits,
             daily=work.daily,

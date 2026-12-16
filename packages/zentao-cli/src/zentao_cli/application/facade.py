@@ -13,6 +13,7 @@ from zentao_cli.modules.bugs.service import BugQueryService
 from zentao_cli.modules.catalog.service import CatalogService
 from zentao_cli.modules.efforts.service import EffortService
 from zentao_cli.modules.tasks.service import TaskService
+from zentao_cli.modules.tasks.write_engine import TaskWriteEngine
 from zentao_cli.platform.services import FileService, RawService
 from zentao_cli.workflows.daily import DailyService
 
@@ -31,6 +32,7 @@ class ZentaoApplication:
     raw: RawService
     ops: OperationService
     tasks: TaskService
+    task_writes: TaskWriteEngine
     efforts: EffortService
     effort_edits: EffortService
     daily: DailyService

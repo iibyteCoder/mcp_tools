@@ -55,10 +55,23 @@ class TaskInspection(DomainModel):
     limits: TaskEditLimits = Field(default_factory=TaskEditLimits)
 
 
+class TaskAction(DomainModel):
+    """One vendor task-history row; the remark keeps the vendor's exact markup."""
+
+    id: int = Field(gt=0)
+    actor: str = ""
+    action: str
+    comment: str = ""
+
+
 class TaskPrecondition(DomainModel):
     task: Task
     form: dict[str, str]
     multiple: bool = False
+    # Write-engine bookkeeping: a commented write is only proven by a new history
+    # row, so the snapshot carries the bounded action list. Plans frozen before
+    # this field existed stay readable because it defaults to empty.
+    actions: tuple[TaskAction, ...] = ()
 
 
 class TaskEffects(DomainModel):

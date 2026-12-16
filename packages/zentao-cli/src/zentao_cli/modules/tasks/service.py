@@ -1,6 +1,5 @@
 """Task queries and typed mutation plans; transport mapping stays in adapters."""
 
-from decimal import Decimal
 from uuid import uuid4
 
 from zentao_cli.domain import CommandError
@@ -10,7 +9,7 @@ from zentao_cli.platform.operations.models import JournalRecord, OperationError
 from zentao_cli.platform.operations.store import OperationStore
 from zentao_cli.platform.operations.workflow import OperationPipeline
 
-from .enums import TaskError, TaskOperation, TaskStatus
+from .enums import TaskError, TaskOperation
 from .limits import DEFAULT_TASK_LIMIT, MAX_TASKS_PER_PROJECT
 from .models import (
     Task,
@@ -21,7 +20,7 @@ from .models import (
     TaskPlan,
     TaskPrecondition,
 )
-from .policy import edit_rejection
+from .policy import edit_rejection, expected_state
 from .ports import TaskPort
 
 
@@ -40,7 +39,12 @@ class TaskService:
         return await self.port.actor()
 
     async def precondition(self, plan: TaskPlan) -> None:
-        if await self.snapshot(plan.target_id) != plan.before:
+        # Action history is write-engine bookkeeping added after v1; plans frozen
+        # earlier never recorded it, so it must not decide legacy applicability.
+        current = await self.snapshot(plan.target_id)
+        if current.model_copy(update={"actions": ()}) != plan.before.model_copy(
+            update={"actions": ()}
+        ):
             raise CommandError(OperationError.PRECONDITION_FAILED, "Target changed after planning")
 
     async def prepare(self, plan: TaskPlan, record: JournalRecord) -> None:
@@ -98,7 +102,7 @@ class TaskService:
         rejection = edit_rejection(before)
         if rejection is not None:
             raise CommandError(TaskError.UNSUPPORTED_TASK, rejection)
-        effective_status, effective_remaining = self._expected_state(before.task, edit)
+        effective_status, effective_remaining = expected_state(before.task, edit.remaining)
         plan = TaskPlan(
             operation_id=uuid4(),
             scope=self.store.scope,
@@ -116,7 +120,7 @@ class TaskService:
         old = plan.before.task
         edit = plan.payload
         current = (await self.port.snapshot(plan.target_id)).task
-        expected_status, expected_remaining = self._expected_state(old, edit)
+        expected_status, expected_remaining = expected_state(old, edit.remaining)
         if plan.effects.expected_status is not None:
             expected_status = plan.effects.expected_status
         if plan.effects.expected_remaining is not None:
@@ -144,18 +148,6 @@ class TaskService:
     async def apply(self, plan: JsonObject) -> JournalRecord:
         outcome = await self.pipeline.apply(self, TaskPlan.model_validate(plan), plan)
         return outcome.record
-
-    @staticmethod
-    def _expected_state(task: Task, edit: TaskEdit) -> tuple[TaskStatus, Decimal]:
-        """Derive Legacy behavior, including early v1 plans without expected fields."""
-        status = task.status
-        remaining = task.remaining if edit.remaining is None else edit.remaining
-        if task.status == TaskStatus.WAIT:
-            if task.consumed > 0 and remaining > 0:
-                status = TaskStatus.DOING
-            elif task.consumed == 0 and remaining == task.remaining and task.estimate > 0:
-                remaining = task.estimate
-        return status, remaining
 
     async def verify(self, record: JournalRecord) -> JournalRecord:
         return (await self.pipeline.verify(self, record)).record

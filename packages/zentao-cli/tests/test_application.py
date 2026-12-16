@@ -179,6 +179,7 @@ async def test_identity_is_a_strict_whitelist_projection() -> None:
         None,
         None,
         None,
+        None,
     ).identity()
 
     assert identity.model_dump(mode="json") == {
