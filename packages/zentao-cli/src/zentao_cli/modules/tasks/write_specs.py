@@ -134,8 +134,6 @@ FIELD_SPECS: Final[tuple[FieldSpec, ...]] = (
     FieldSpec(TaskField.DEADLINE, TaskVendorField.DEADLINE, FieldKind.DATE, "截止日期"),
 )
 
-FIELD_BY_FIELD: Final[Mapping[TaskField, FieldSpec]] = {spec.field: spec for spec in FIELD_SPECS}
-
 # The full editable form: a write posts every server value it read, so untouched
 # fields survive instead of being cleared by the vendor form handler.
 TASK_FORM_FIELDS: Final[tuple[TaskVendorField, ...]] = (
@@ -158,8 +156,6 @@ TASK_FORM_FIELDS: Final[tuple[TaskVendorField, ...]] = (
     TaskVendorField.DEADLINE,
     TaskVendorField.LAST_EDITED_DATE,
 )
-
-EMPTY_FORM_DATE: Final = EMPTY_DATE
 
 
 def patch_entries(patch: TaskWritePatch) -> tuple[tuple[FieldSpec, object], ...]:
