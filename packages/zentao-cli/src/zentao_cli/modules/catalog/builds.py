@@ -5,7 +5,7 @@ from __future__ import annotations
 from pydantic import Field, model_validator
 
 from zentao_cli.domain.access import DomainModel
-from zentao_cli.domain.errors import CommandError
+from zentao_cli.domain.errors import CommandError, ErrorCode
 
 
 class BuildReference(DomainModel):
@@ -64,12 +64,12 @@ def resolve_build(value: str, allowed: tuple[BuildReference, ...]) -> BuildSelec
         return BuildSelection.from_reference(by_name[0], value)
     if len(by_name) > 1:
         raise CommandError(
-            "BUILD_AMBIGUOUS",
+            ErrorCode.BUILD_AMBIGUOUS,
             "版本显示名对应多个候选，请改用 Build ID",
             details={"build": value, "candidates": [_dump(item) for item in by_name]},
         )
     raise CommandError(
-        "BUILD_NOT_ALLOWED",
+        ErrorCode.BUILD_NOT_ALLOWED,
         "指定解决版本不在当前 Bug 的允许列表中",
         details={"build": value, "allowed_builds": [_dump(item) for item in allowed]},
     )

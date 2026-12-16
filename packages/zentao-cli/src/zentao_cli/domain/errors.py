@@ -2,9 +2,73 @@
 
 from __future__ import annotations
 
+from enum import IntEnum, StrEnum
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
+
+
+class ExitCode(IntEnum):
+    """The only process exit statuses a failed command may produce."""
+
+    GENERAL = 1
+    CONFIGURATION = 2
+    AUTHENTICATION = 3
+    API = 4
+    EXPORT = 5
+
+
+class ErrorCode(StrEnum):
+    """Every stable agent-facing error code the CLI can emit."""
+
+    # Frozen-plan and operation lifecycle contract.
+    NOT_FOUND = "OPERATION_NOT_FOUND"
+    NOT_SUBMITTED = "OPERATION_NOT_SUBMITTED"
+    SCOPE_MISMATCH = "OPERATION_SCOPE_MISMATCH"
+    INPUT_CHANGED = "INPUT_CHANGED"
+    INVALID_PLAN = "INVALID_PLAN"
+    INVALID_RECORD = "INVALID_OPERATION_RECORD"
+    CAPABILITY_UNAVAILABLE = "CAPABILITY_UNAVAILABLE"
+    OUTCOME_UNKNOWN = "WRITE_OUTCOME_UNKNOWN"
+    VERIFICATION_FAILED = "WRITE_VERIFICATION_FAILED"
+    PRECONDITION_FAILED = "PRECONDITION_FAILED"
+    IDENTITY_UNVERIFIED = "IDENTITY_UNVERIFIED"
+    TARGET_MISMATCH = "TARGET_MISMATCH"
+    PERMISSION_DENIED = "PERMISSION_DENIED"
+    CONFIRMATION_MISMATCH = "CONFIRMATION_MISMATCH"
+    PLAN_STALE = "PLAN_STALE"
+    STATUS_CONFLICT = "STATUS_CONFLICT"
+    WRITE_PARTIALLY_APPLIED = "WRITE_PARTIALLY_APPLIED"
+    UNSUPPORTED_RECORD = "UNSUPPORTED_RECORD"
+
+    # Exception-to-command-error mapping owned by presentation/errors.py.
+    OPERATION_BUSY = "OPERATION_BUSY"
+    INVALID_INPUT = "INVALID_INPUT"
+    CONFIGURATION_ERROR = "CONFIGURATION_ERROR"
+    SESSION_EXPIRED = "SESSION_EXPIRED"
+    AUTHENTICATION_ERROR = "AUTHENTICATION_ERROR"
+    API_ERROR = "API_ERROR"
+    EXPORT_ERROR = "EXPORT_ERROR"
+    NETWORK_TIMEOUT = "NETWORK_TIMEOUT"
+    NETWORK_ERROR = "NETWORK_ERROR"
+    ZENTAO_ERROR = "ZENTAO_ERROR"
+    INTERNAL_ERROR = "INTERNAL_ERROR"
+    USAGE_ERROR = "USAGE_ERROR"
+
+    # Validation codes raised by more than one module; owned here so each value
+    # has exactly one definition.
+    INVALID_COMMENT = "INVALID_COMMENT"
+    INVALID_COMMENT_TARGET = "INVALID_COMMENT_TARGET"
+    INVALID_EVIDENCE = "INVALID_EVIDENCE"
+    INVALID_UPLOAD = "INVALID_UPLOAD"
+    BUILD_SCOPE_REQUIRED = "BUILD_SCOPE_REQUIRED"
+    BUILD_AMBIGUOUS = "BUILD_AMBIGUOUS"
+    BUILD_NOT_ALLOWED = "BUILD_NOT_ALLOWED"
+    BUILD_REQUIRED = "BUILD_REQUIRED"
+    DUPLICATE_BUG_REQUIRED = "DUPLICATE_BUG_REQUIRED"
+    WRITE_FIELD_NOT_ALLOWED = "WRITE_FIELD_NOT_ALLOWED"
+    JSON_POINTER_NOT_FOUND = "JSON_POINTER_NOT_FOUND"
+    OUTPUT_TOO_LARGE = "OUTPUT_TOO_LARGE"
 
 
 class ErrorPayload(BaseModel):
@@ -26,7 +90,7 @@ class CommandError(Exception):
         *,
         retryable: bool = False,
         details: dict[str, Any] | None = None,
-        exit_code: int = 1,
+        exit_code: int = ExitCode.GENERAL,
     ) -> None:
         super().__init__(message)
         self.code = code
@@ -47,15 +111,15 @@ class CommandError(Exception):
 class ZentaoError(Exception):
     """Base failure produced below the application seam."""
 
-    exit_code = 1
+    exit_code = ExitCode.GENERAL
 
 
 class ConfigurationError(ZentaoError):
-    exit_code = 2
+    exit_code = ExitCode.CONFIGURATION
 
 
 class AuthenticationError(ZentaoError):
-    exit_code = 3
+    exit_code = ExitCode.AUTHENTICATION
 
 
 class SessionExpiredError(AuthenticationError):
@@ -63,11 +127,11 @@ class SessionExpiredError(AuthenticationError):
 
 
 class ApiError(ZentaoError):
-    exit_code = 4
+    exit_code = ExitCode.API
 
 
 class ExportError(ZentaoError):
-    exit_code = 5
+    exit_code = ExitCode.EXPORT
 
 
 __all__ = [
@@ -75,7 +139,9 @@ __all__ = [
     "AuthenticationError",
     "CommandError",
     "ConfigurationError",
+    "ErrorCode",
     "ErrorPayload",
+    "ExitCode",
     "ExportError",
     "SessionExpiredError",
     "ZentaoError",

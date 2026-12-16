@@ -7,6 +7,7 @@ from zentao_cli.adapters.ports import RestSessionPort
 from zentao_cli.domain import (
     CommandError,
 )
+from zentao_cli.domain.errors import ErrorCode
 
 
 class RestCatalogAdapter:
@@ -26,4 +27,4 @@ class RestCatalogAdapter:
             return await self.session.get_object(f"api.php/v1/projects/{project_id}/builds")
         if product_id is not None:
             return await self.session.get_object(f"api.php/v1/products/{product_id}/builds")
-        raise CommandError("BUILD_SCOPE_REQUIRED", "版本目录需要项目或产品范围")
+        raise CommandError(ErrorCode.BUILD_SCOPE_REQUIRED, "版本目录需要项目或产品范围")

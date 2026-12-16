@@ -19,6 +19,7 @@ from zentao_cli.domain import (
     ApiError,
     CommandError,
 )
+from zentao_cli.domain.errors import ErrorCode
 from zentao_cli.modules.bugs.adapters.content import (
     render_html_with_images,
     web_root,
@@ -68,7 +69,7 @@ class LegacyBugAdapter:
         unexpected = sorted(set(payload) - allowed)
         if unexpected:
             raise CommandError(
-                "WRITE_FIELD_NOT_ALLOWED",
+                ErrorCode.WRITE_FIELD_NOT_ALLOWED,
                 "解决请求包含非白名单字段",
                 details={"fields": unexpected},
             )
@@ -114,9 +115,9 @@ class LegacyBugAdapter:
         self, bug_id: int, body: str, uid: str, images: tuple[int, ...] = ()
     ) -> JsonObject:
         if bug_id < 1 or not re.fullmatch(r"[a-zA-Z0-9]+", uid):
-            raise CommandError("INVALID_COMMENT_TARGET", "无效的备注目标或图片会话标识")
+            raise CommandError(ErrorCode.INVALID_COMMENT_TARGET, "无效的备注目标或图片会话标识")
         if any(file_id < 1 for file_id in images):
-            raise CommandError("INVALID_EVIDENCE", "无效文件 ID")
+            raise CommandError(ErrorCode.INVALID_EVIDENCE, "无效文件 ID")
         rendered = self._render_comment(body, images)
         response = await self.session.http.post(
             f"bug-edit-{bug_id}-true.json",
@@ -137,7 +138,7 @@ class LegacyBugAdapter:
         self, action_id: int, body: str, uid: str, images: tuple[int, ...] = ()
     ) -> JsonObject:
         if action_id < 1 or not re.fullmatch(r"[a-zA-Z0-9]+", uid) or any(i < 1 for i in images):
-            raise CommandError("INVALID_COMMENT_TARGET", "无效的备注编辑目标")
+            raise CommandError(ErrorCode.INVALID_COMMENT_TARGET, "无效的备注编辑目标")
         response = await self.session.http.post(
             f"action-editComment-{action_id}.json",
             params=self.session.session_params(),
@@ -152,9 +153,9 @@ class LegacyBugAdapter:
 
     async def upload_image(self, name: str, content: bytes, uid: str) -> JsonObject:
         if not re.fullmatch(r"[a-zA-Z0-9]+", uid):
-            raise CommandError("INVALID_UPLOAD", "无效图片会话标识")
+            raise CommandError(ErrorCode.INVALID_UPLOAD, "无效图片会话标识")
         if not content.startswith(PNG_SIGNATURE) or len(content) > MAX_EVIDENCE_BYTES:
-            raise CommandError("INVALID_UPLOAD", "只支持不超过 10 MiB 的 PNG 图片")
+            raise CommandError(ErrorCode.INVALID_UPLOAD, "只支持不超过 10 MiB 的 PNG 图片")
         response = await self.session.http.post(
             f"file-ajaxUpload-{uid}.json",
             params=self.session.session_params(),

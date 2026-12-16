@@ -10,6 +10,7 @@ from zentao_cli.domain import (
     CommandError,
     ConfigurationError,
 )
+from zentao_cli.domain.errors import ErrorCode
 from zentao_cli.modules.bugs.models import BugQuery, BugScope
 
 
@@ -34,7 +35,7 @@ class RestBugAdapter:
     async def resolve_bug(self, bug_id: int, payload: Mapping[str, str]) -> JsonObject:
         del bug_id, payload
         raise CommandError(
-            "CAPABILITY_UNAVAILABLE",
+            ErrorCode.CAPABILITY_UNAVAILABLE,
             "当前 REST v1 adapter 未实现 Bug 解决能力",
             details={"capability": "bug_workflow", "backend": self.name},
         )
@@ -42,7 +43,7 @@ class RestBugAdapter:
     async def assign_bug(self, bug_id: int, assigned_to: str) -> JsonObject:
         del bug_id, assigned_to
         raise CommandError(
-            "CAPABILITY_UNAVAILABLE",
+            ErrorCode.CAPABILITY_UNAVAILABLE,
             "当前 REST v1 adapter 未实现 Bug 指派能力",
             details={"capability": "bug.assign", "backend": self.name},
         )
@@ -50,12 +51,12 @@ class RestBugAdapter:
     async def comment_bug(
         self, bug_id: int, body: str, uid: str, images: tuple[int, ...] = ()
     ) -> JsonObject:
-        raise CommandError("CAPABILITY_UNAVAILABLE", "REST v1 尚未实现独立备注")
+        raise CommandError(ErrorCode.CAPABILITY_UNAVAILABLE, "REST v1 尚未实现独立备注")
 
     async def upload_image(self, name: str, content: bytes, uid: str) -> JsonObject:
-        raise CommandError("CAPABILITY_UNAVAILABLE", "REST v1 尚未实现证据图片上传")
+        raise CommandError(ErrorCode.CAPABILITY_UNAVAILABLE, "REST v1 尚未实现证据图片上传")
 
     async def edit_comment(
         self, action_id: int, body: str, uid: str, images: tuple[int, ...] = ()
     ) -> JsonObject:
-        raise CommandError("CAPABILITY_UNAVAILABLE", "REST v1 尚未实现备注编辑")
+        raise CommandError(ErrorCode.CAPABILITY_UNAVAILABLE, "REST v1 尚未实现备注编辑")

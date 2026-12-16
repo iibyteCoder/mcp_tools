@@ -11,6 +11,7 @@ import click
 from zentao_cli.adapters.files import write_json_atomic
 from zentao_cli.application import ZentaoApplication
 from zentao_cli.domain import CommandError
+from zentao_cli.domain.errors import ErrorCode
 from zentao_cli.domain.json import parse_json_object
 from zentao_cli.modules.bugs.mutation_models import CommentPlan
 from zentao_cli.platform.operations.models import OperationResult
@@ -111,7 +112,7 @@ def register_mutations(system: click.Group, bugs: click.Group, ops: click.Group)
             for item in capability_catalog():
                 if item.operation == operation:
                     return item.model_dump(mode="json")
-            raise CommandError("CAPABILITY_UNAVAILABLE", "未注册的操作名称")
+            raise CommandError(ErrorCode.CAPABILITY_UNAVAILABLE, "未注册的操作名称")
 
         execute_local(context, "system.capability.show", run)
 
@@ -124,7 +125,7 @@ def register_mutations(system: click.Group, bugs: click.Group, ops: click.Group)
         async def run(app: ZentaoApplication) -> OperationResult:
             plan = parse_json_object(json.loads(plan_file.read_text(encoding="utf-8-sig")))
             if not isinstance(plan, dict):
-                raise CommandError("INVALID_PLAN", "计划必须为 JSON 对象")
+                raise CommandError(ErrorCode.INVALID_PLAN, "计划必须为 JSON 对象")
             return await app.ops.apply(plan)
 
         execute(context, "ops.apply", run)

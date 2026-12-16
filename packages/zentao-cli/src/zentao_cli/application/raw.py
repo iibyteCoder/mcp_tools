@@ -9,6 +9,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, JsonValue
 
 from zentao_cli.domain import CommandError
+from zentao_cli.domain.errors import ErrorCode
 from zentao_cli.domain.json import JsonObject, parse_json_value
 from zentao_cli.security import sanitize_external
 
@@ -55,7 +56,7 @@ def shape_raw(
                 projected[pointer] = parse_json_value(_jsonpointer.resolve_pointer(safe, pointer))
             except _jsonpointer.JsonPointerException as error:
                 raise CommandError(
-                    "JSON_POINTER_NOT_FOUND",
+                    ErrorCode.JSON_POINTER_NOT_FOUND,
                     "Raw 投影路径不存在",
                     details={"pointer": pointer},
                 ) from error
@@ -66,7 +67,7 @@ def shape_raw(
     if max_bytes is not None and size > max_bytes:
         keys = sorted(map(str, safe)) if isinstance(safe, dict) else []
         raise CommandError(
-            "OUTPUT_TOO_LARGE",
+            ErrorCode.OUTPUT_TOO_LARGE,
             "Raw 结果超过 stdout 限制；请使用 --select 或 --output",
             details={"bytes": size, "max_bytes": max_bytes, "keys": keys},
         )

@@ -16,6 +16,7 @@ from zentao_cli.domain import (
     SessionExpiredError,
     ZentaoError,
 )
+from zentao_cli.domain.errors import ErrorCode, ExitCode
 from zentao_cli.security import sanitize_text
 
 
@@ -23,41 +24,75 @@ def map_error(error: Exception) -> CommandError:
     if isinstance(error, CommandError):
         return error
     if isinstance(error, Timeout):
-        return CommandError("OPERATION_BUSY", "同一操作正在其他进程执行，请稍后查看记录")
+        return CommandError(ErrorCode.OPERATION_BUSY, "同一操作正在其他进程执行，请稍后查看记录")
     if isinstance(error, (ValidationError, click.UsageError, UnicodeError)):
-        return CommandError("INVALID_INPUT", "输入不符合命令或计划格式要求", exit_code=2)
+        return CommandError(
+            ErrorCode.INVALID_INPUT,
+            "输入不符合命令或计划格式要求",
+            exit_code=ExitCode.CONFIGURATION,
+        )
     if isinstance(error, ConfigurationError):
-        return CommandError("CONFIGURATION_ERROR", sanitize_text(str(error)), exit_code=2)
+        return CommandError(
+            ErrorCode.CONFIGURATION_ERROR,
+            sanitize_text(str(error)),
+            exit_code=ExitCode.CONFIGURATION,
+        )
     if isinstance(error, SessionExpiredError):
         return CommandError(
-            "SESSION_EXPIRED",
+            ErrorCode.SESSION_EXPIRED,
             sanitize_text(str(error)),
             details={"recovery": "run_auth_check_or_auth_store"},
-            exit_code=3,
+            exit_code=ExitCode.AUTHENTICATION,
         )
     if isinstance(error, AuthenticationError):
-        return CommandError("AUTHENTICATION_ERROR", sanitize_text(str(error)), exit_code=3)
+        return CommandError(
+            ErrorCode.AUTHENTICATION_ERROR,
+            sanitize_text(str(error)),
+            exit_code=ExitCode.AUTHENTICATION,
+        )
     if isinstance(error, ApiError):
-        return CommandError("API_ERROR", sanitize_text(str(error)), exit_code=4)
+        return CommandError(ErrorCode.API_ERROR, sanitize_text(str(error)), exit_code=ExitCode.API)
     if isinstance(error, ExportError):
-        return CommandError("EXPORT_ERROR", sanitize_text(str(error)), exit_code=5)
+        return CommandError(
+            ErrorCode.EXPORT_ERROR,
+            sanitize_text(str(error)),
+            exit_code=ExitCode.EXPORT,
+        )
     if isinstance(error, httpx.InvalidURL):
         return CommandError(
-            "CONFIGURATION_ERROR",
+            ErrorCode.CONFIGURATION_ERROR,
             sanitize_text(f"HTTP 客户端地址无法解析，请检查 base_url 及代理环境变量：{error}"),
-            exit_code=2,
+            exit_code=ExitCode.CONFIGURATION,
         )
     if isinstance(error, httpx.TimeoutException):
-        return CommandError("NETWORK_TIMEOUT", "禅道请求超时", retryable=True, exit_code=4)
+        return CommandError(
+            ErrorCode.NETWORK_TIMEOUT,
+            "禅道请求超时",
+            retryable=True,
+            exit_code=ExitCode.API,
+        )
     if isinstance(error, httpx.HTTPError):
-        return CommandError("NETWORK_ERROR", sanitize_text(str(error)), retryable=True, exit_code=4)
+        return CommandError(
+            ErrorCode.NETWORK_ERROR,
+            sanitize_text(str(error)),
+            retryable=True,
+            exit_code=ExitCode.API,
+        )
     if isinstance(error, ZentaoError):
-        return CommandError("ZENTAO_ERROR", sanitize_text(str(error)), exit_code=error.exit_code)
+        return CommandError(
+            ErrorCode.ZENTAO_ERROR,
+            sanitize_text(str(error)),
+            exit_code=error.exit_code,
+        )
     if isinstance(error, BaseExceptionGroup):
         # Python 3.11 TaskGroup raises an ExceptionGroup; the CLI cares about the
         # underlying failure, not the wrapper, so map its first leaf exception.
         return map_error(_first_leaf(error))
-    return CommandError("INTERNAL_ERROR", "CLI 内部错误", details={"type": type(error).__name__})
+    return CommandError(
+        ErrorCode.INTERNAL_ERROR,
+        "CLI 内部错误",
+        details={"type": type(error).__name__},
+    )
 
 
 def _first_leaf(group: BaseExceptionGroup[BaseException]) -> Exception:

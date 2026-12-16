@@ -7,6 +7,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, field_validator
 from typing_extensions import TypedDict
 
+from zentao_cli.domain.errors import ErrorCode
 from zentao_cli.domain.json import JsonObject
 
 
@@ -45,25 +46,10 @@ class PlanIdentity(BaseModel):
     scope: str = Field(min_length=1)
 
 
-class OperationError(StrEnum):
-    NOT_FOUND = "OPERATION_NOT_FOUND"
-    NOT_SUBMITTED = "OPERATION_NOT_SUBMITTED"
-    SCOPE_MISMATCH = "OPERATION_SCOPE_MISMATCH"
-    INPUT_CHANGED = "INPUT_CHANGED"
-    INVALID_PLAN = "INVALID_PLAN"
-    INVALID_RECORD = "INVALID_OPERATION_RECORD"
-    CAPABILITY_UNAVAILABLE = "CAPABILITY_UNAVAILABLE"
-    OUTCOME_UNKNOWN = "WRITE_OUTCOME_UNKNOWN"
-    VERIFICATION_FAILED = "WRITE_VERIFICATION_FAILED"
-    PRECONDITION_FAILED = "PRECONDITION_FAILED"
-    IDENTITY_UNVERIFIED = "IDENTITY_UNVERIFIED"
-    TARGET_MISMATCH = "TARGET_MISMATCH"
-    PERMISSION_DENIED = "PERMISSION_DENIED"
-    CONFIRMATION_MISMATCH = "CONFIRMATION_MISMATCH"
-    PLAN_STALE = "PLAN_STALE"
-    STATUS_CONFLICT = "STATUS_CONFLICT"
-    WRITE_PARTIALLY_APPLIED = "WRITE_PARTIALLY_APPLIED"
-    UNSUPPORTED_RECORD = "UNSUPPORTED_RECORD"
+# Compatibility re-export: the operation lifecycle codes now have their single
+# definition in zentao_cli.domain.errors.ErrorCode. Kept for one release so
+# existing imports keep resolving to the same objects.
+OperationError = ErrorCode
 
 
 class JournalStepRecord(TypedDict):

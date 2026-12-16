@@ -10,6 +10,7 @@ from zentao_cli.adapters.ports import LegacySessionPort
 from zentao_cli.domain import (
     CommandError,
 )
+from zentao_cli.domain.errors import ErrorCode
 
 
 class LegacyCatalogAdapter:
@@ -32,7 +33,7 @@ class LegacyCatalogAdapter:
         elif product_id is not None:
             path = f"build-browse-{product_id}-all-all.json"
         else:
-            raise CommandError("BUILD_SCOPE_REQUIRED", "版本目录需要项目或产品范围")
+            raise CommandError(ErrorCode.BUILD_SCOPE_REQUIRED, "版本目录需要项目或产品范围")
         return decode_legacy_envelope(
             await self.session.http.get(path, params=self.session.session_params())
         )

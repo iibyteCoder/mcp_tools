@@ -6,7 +6,7 @@ from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from zentao_cli.domain.errors import CommandError
+from zentao_cli.domain.errors import CommandError, ErrorCode
 from zentao_cli.modules.bugs.enums import BugVendorField
 from zentao_cli.modules.catalog.builds import BuildReference, BuildSelection, resolve_build
 
@@ -85,7 +85,7 @@ def build_resolve_plan(
         )
     if intent.resolution is Resolution.FIXED and not intent.build:
         raise CommandError(
-            "BUILD_REQUIRED",
+            ErrorCode.BUILD_REQUIRED,
             "fixed 解决方案必须指定解决版本",
             details={"allowed_builds": [item.model_dump(mode="json") for item in allowed_builds]},
         )
@@ -96,12 +96,12 @@ def build_resolve_plan(
     )
     if intent.resolution is Resolution.DUPLICATE and intent.duplicate_bug is None:
         raise CommandError(
-            "DUPLICATE_BUG_REQUIRED",
+            ErrorCode.DUPLICATE_BUG_REQUIRED,
             "duplicate 解决方案必须指定重复 Bug",
         )
     if intent.mode is ResolveMode.APPLY and intent.confirm != intent.bug_id:
         raise CommandError(
-            "CONFIRMATION_MISMATCH",
+            ErrorCode.CONFIRMATION_MISMATCH,
             "确认值必须与目标 Bug ID 完全一致",
             details={"expected": intent.bug_id, "received": intent.confirm},
         )

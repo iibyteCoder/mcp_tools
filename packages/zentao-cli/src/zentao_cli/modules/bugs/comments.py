@@ -8,6 +8,7 @@ from tempfile import TemporaryDirectory
 from uuid import uuid4
 
 from zentao_cli.domain import BackendName, CommandError
+from zentao_cli.domain.errors import ErrorCode
 from zentao_cli.domain.json import JsonObject, parse_json_object
 from zentao_cli.modules.bugs.constants import (
     EVIDENCE_EXTENSION,
@@ -90,19 +91,19 @@ class CommentWorkflow:
         self._supported()
         body = normalize_body(body)
         if not body or "\ufffd" in body or sanitize_text(body) != body:
-            raise CommandError("INVALID_COMMENT", "备注不能为空、含替换字符或可疑凭据文本")
+            raise CommandError(ErrorCode.INVALID_COMMENT, "备注不能为空、含替换字符或可疑凭据文本")
         files = []
         if len(attachments) > MAX_EVIDENCE_FILES:
-            raise CommandError("INVALID_EVIDENCE", "最多支持 10 张 PNG 图片")
+            raise CommandError(ErrorCode.INVALID_EVIDENCE, "最多支持 10 张 PNG 图片")
         for path in attachments:
             path = path.expanduser().resolve()
             if not path.is_file() or not 0 < path.stat().st_size <= MAX_EVIDENCE_BYTES:
-                raise CommandError("INVALID_EVIDENCE", "证据文件不存在或超过 10 MiB")
+                raise CommandError(ErrorCode.INVALID_EVIDENCE, "证据文件不存在或超过 10 MiB")
             content = path.read_bytes()
             if path.suffix.lower() != f".{EVIDENCE_EXTENSION}" or not content.startswith(
                 PNG_SIGNATURE
             ):
-                raise CommandError("INVALID_EVIDENCE", "当前仅支持 PNG 图片证据")
+                raise CommandError(ErrorCode.INVALID_EVIDENCE, "当前仅支持 PNG 图片证据")
             files.append(
                 EvidenceFile(
                     path=str(path),
@@ -113,9 +114,9 @@ class CommentWorkflow:
             )
         before = await self.gateway.bug(bug_id)
         if before.id != bug_id:
-            raise CommandError("TARGET_MISMATCH", "服务端返回了其他 Bug")
+            raise CommandError(ErrorCode.TARGET_MISMATCH, "服务端返回了其他 Bug")
         if permission_denied(before.raw.get(BugVendorField.CAN_EDIT.value)):
-            raise CommandError("PERMISSION_DENIED", "当前账号没有备注编辑权限")
+            raise CommandError(ErrorCode.PERMISSION_DENIED, "当前账号没有备注编辑权限")
         actor = await self.gateway.me()
         target = next((a for a in before.actions if a.id == edit_action), None)
         if edit_action is not None and (
@@ -123,7 +124,7 @@ class CommentWorkflow:
             or target.actor.account != actor.account
             or target.action.casefold() != BugActionType.COMMENTED
         ):
-            raise CommandError("PERMISSION_DENIED", "只能编辑目标 Bug 下自己创建的备注")
+            raise CommandError(ErrorCode.PERMISSION_DENIED, "只能编辑目标 Bug 下自己创建的备注")
         plan = CommentPlan(
             operation=BugOperation.COMMENT_EDIT
             if edit_action is not None
@@ -264,7 +265,7 @@ class CommentWorkflow:
         )
         expected = typed.bug_id if confirm is None else confirm
         if expected != typed.bug_id:
-            raise CommandError("CONFIRMATION_MISMATCH", "确认值必须与 Bug ID 一致")
+            raise CommandError(ErrorCode.CONFIRMATION_MISMATCH, "确认值必须与 Bug ID 一致")
         outcome = await self.pipeline.apply(self, typed, document)
         return outcome.result
 

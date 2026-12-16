@@ -18,6 +18,7 @@ from zentao_cli.domain import (
     BackendName,
     CommandError,
 )
+from zentao_cli.domain.errors import ErrorCode
 from zentao_cli.domain.json import JsonObject, parse_json_object
 from zentao_cli.modules.bugs.constants import (
     DEFAULT_BUG_TYPE,
@@ -444,7 +445,7 @@ class BugCreateService:
         typed = plan if isinstance(plan, BugCreatePlan) else BugCreatePlan.model_validate(plan)
         expected = int(typed.payload.product) if confirm is None else confirm
         if expected != int(typed.payload.product):
-            raise CommandError("CONFIRMATION_MISMATCH", "确认值必须与计划的产品 ID 一致")
+            raise CommandError(ErrorCode.CONFIRMATION_MISMATCH, "确认值必须与计划的产品 ID 一致")
         document = (
             plan if isinstance(plan, dict) else parse_json_object(plan.model_dump(mode="json"))
         )

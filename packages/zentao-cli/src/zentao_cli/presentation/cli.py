@@ -13,6 +13,7 @@ from db_cli_kit.stdio import enforce_utf8_stdio
 from zentao_cli import __version__
 from zentao_cli.adapters.config import load_profile
 from zentao_cli.domain import BackendName, CommandError, CommandResult, Profile, normalize_base_url
+from zentao_cli.domain.errors import ErrorCode
 from zentao_cli.modules.bugs import rendering as bug_rendering
 from zentao_cli.modules.catalog.rendering import render_catalog
 from zentao_cli.modules.efforts import rendering as effort_rendering
@@ -97,7 +98,7 @@ class RootGroup(click.Group):
             result = CommandResult.failure(
                 _command_name(actual),
                 CommandError(
-                    "USAGE_ERROR",
+                    ErrorCode.USAGE_ERROR,
                     error.format_message(),
                     details={"usage": error_context.get_usage() if error_context else ""},
                     exit_code=error.exit_code,
