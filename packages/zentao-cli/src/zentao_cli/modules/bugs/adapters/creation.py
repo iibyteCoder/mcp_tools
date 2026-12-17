@@ -35,12 +35,12 @@ from zentao_cli.modules.bugs.constants import (
     MAX_ASSIGNABLE_PEOPLE,
     MAX_FORM_OPTIONS,
 )
-from zentao_cli.modules.bugs.creation import capped
 from zentao_cli.modules.bugs.creation_models import (
     BugFormOptions,
     BugModuleOption,
     FormOption,
 )
+from zentao_cli.modules.bugs.creation_policy import capped
 from zentao_cli.modules.bugs.enums import BugCreateError
 from zentao_cli.modules.catalog.models import PersonReference
 from zentao_cli.platform.operations.models import OperationError

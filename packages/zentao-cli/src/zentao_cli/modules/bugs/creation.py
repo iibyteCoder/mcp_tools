@@ -1,8 +1,7 @@
-"""Bug creation: read-only form discovery plus the journaled create operation.
+"""Bug creation: the journaled create operation over server-form facts.
 
-The server form endpoint is the only source of truth for modules, types,
-versions, severities, priorities and assignable accounts; the local enums only
-name known values and preferred defaults, they never reject a server value.
+Read-only form discovery lives in ``creation_discovery.py``; this module owns
+planning, the single write and read-back verification of one Bug creation.
 """
 
 from __future__ import annotations
@@ -19,24 +18,17 @@ from zentao_cli.domain import (
 )
 from zentao_cli.domain.errors import ErrorCode
 from zentao_cli.domain.json import JsonObject, parse_json_object
-from zentao_cli.modules.bugs.constants import (
-    DEFAULT_BUG_TYPE,
-    DEFAULT_BUG_VERSION,
-    MAX_ASSIGNABLE_PEOPLE,
-    MAX_CREATE_SCAN,
-)
+from zentao_cli.modules.bugs.constants import MAX_CREATE_SCAN
+from zentao_cli.modules.bugs.creation_discovery import assignables_with_evidence
 from zentao_cli.modules.bugs.creation_models import (
     BugCreateDraft,
     BugCreatePlan,
     BugCreatePrecondition,
-    BugCreationOptions,
-    BugFormDefaults,
     ExistingBug,
 )
 from zentao_cli.modules.bugs.creation_policy import (
     adoption_candidates,
     build_payload,
-    capped,
     created_bug_id,
     duplicate_result,
     existing_summary,
@@ -44,19 +36,11 @@ from zentao_cli.modules.bugs.creation_policy import (
     normalize_draft,
     normalize_title,
     opened_build_source,
-    preferred,
-    preferred_priority,
-    preferred_severity,
     resolve_defaults,
     result_from_detail,
     validate_against_options,
 )
-from zentao_cli.modules.bugs.enums import (
-    AssigneeEvidence,
-    BugCreateError,
-    BugFormError,
-    BugOperation,
-)
+from zentao_cli.modules.bugs.enums import BugCreateError, BugOperation
 from zentao_cli.modules.bugs.evidence_files import freeze_evidence, recheck_evidence
 from zentao_cli.modules.bugs.models import (
     BugDetail,
@@ -67,7 +51,6 @@ from zentao_cli.modules.bugs.models import (
 )
 from zentao_cli.modules.bugs.mutation_models import EvidenceFile
 from zentao_cli.modules.bugs.ports import BugFormPort, BugReadPort, BugWritePort
-from zentao_cli.modules.catalog.models import PersonReference
 from zentao_cli.platform.operations.models import (
     JournalRecord,
     OperationError,
@@ -77,72 +60,6 @@ from zentao_cli.platform.operations.store import OperationStore
 from zentao_cli.platform.operations.uploads import UploadStepRunner
 from zentao_cli.platform.operations.workflow import OperationPipeline
 from zentao_cli.security import sanitize_text
-
-_ASSIGNEES_FIELD = "assignees"
-
-
-async def assignables_with_evidence(
-    port: BugFormPort, product_id: int, project_id: int | None
-) -> tuple[tuple[PersonReference, ...], AssigneeEvidence]:
-    """An unparseable or failing people list degrades instead of aborting."""
-
-    try:
-        people = await port.assignables(product_id, project_id)
-    except ApiError:
-        # Session expiry is an AuthenticationError, so it still surfaces.
-        return (), AssigneeEvidence.UNAVAILABLE
-    if not people:
-        return (), AssigneeEvidence.UNAVAILABLE
-    return people, AssigneeEvidence.FORM_SELECT
-
-
-class BugCreationService:
-    """Owns read-only Bug creation discovery; writing a Bug is a separate module."""
-
-    def __init__(self, port: BugFormPort) -> None:
-        self._port = port
-
-    def _supported(self) -> None:
-        if self._port.backend_name != BackendName.LEGACY:
-            raise CommandError(
-                OperationError.CAPABILITY_UNAVAILABLE,
-                "当前后端不支持 Bug 创建表单选项发现",
-                details={
-                    "backend": self._port.backend_name,
-                    "capability": BugOperation.OPTIONS,
-                },
-            )
-
-    async def options(self, product_id: int, project_id: int | None = None) -> BugCreationOptions:
-        self._supported()
-        if product_id < 1 or (project_id is not None and project_id < 1):
-            raise CommandError(
-                BugFormError.INVALID_SCOPE,
-                "产品与项目 ID 必须是正整数",
-                details={"product_id": product_id, "project_id": project_id},
-            )
-        form = await self._port.form_options(product_id, project_id)
-        assignees, evidence = await assignables_with_evidence(self._port, product_id, project_id)
-        people, people_cut = capped(assignees, MAX_ASSIGNABLE_PEOPLE)
-        truncated = (*form.truncated, _ASSIGNEES_FIELD) if people_cut else form.truncated
-        return BugCreationOptions(
-            product_id=product_id,
-            project_id=project_id,
-            modules=form.modules,
-            types=form.types,
-            versions=form.versions,
-            severities=form.severities,
-            priorities=form.priorities,
-            truncated=truncated,
-            assignees=people,
-            assignee_evidence=evidence,
-            defaults=BugFormDefaults(
-                type=preferred(form.types, DEFAULT_BUG_TYPE.value),
-                version=preferred(form.versions, DEFAULT_BUG_VERSION),
-                severity=preferred_severity(form.severities),
-                priority=preferred_priority(form.priorities),
-            ),
-        )
 
 
 class BugCreatePort(BugFormPort, BugReadPort, BugWritePort, Protocol):
@@ -452,13 +369,4 @@ def _images_verified(plan: BugCreatePlan, detail: BugDetail, uploaded: tuple[int
     return all(f"file-read-{file_id}.png" in detail.steps for file_id in uploaded)
 
 
-__all__ = [
-    "BugCreatePort",
-    "BugCreateService",
-    "BugCreationService",
-    "assignables_with_evidence",
-    "capped",
-    "preferred",
-    "preferred_priority",
-    "preferred_severity",
-]
+__all__ = ["BugCreatePort", "BugCreateService"]

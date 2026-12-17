@@ -447,7 +447,7 @@ def test_jsonl_file_contains_item_and_summary_and_stdout_response(tmp_path, monk
         async def __aexit__(self, *args) -> None:
             del args
 
-    monkeypatch.setattr("zentao_cli.presentation.bug_commands.ApplicationRuntime", Runtime)
+    monkeypatch.setattr("zentao_cli.presentation.execution.ApplicationRuntime", Runtime)
     output = tmp_path / "qa.bug.jsonl"
 
     result = CliRunner().invoke(

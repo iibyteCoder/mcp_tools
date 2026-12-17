@@ -10,7 +10,6 @@ from typing import TextIO
 import click
 
 from zentao_cli.application import ZentaoApplication
-from zentao_cli.composition import ApplicationRuntime
 from zentao_cli.domain import CommandResult
 from zentao_cli.domain.json import JsonObject
 from zentao_cli.domain.limits import DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE
@@ -20,7 +19,7 @@ from zentao_cli.security import sanitize_external
 
 from .context import AppContext
 from .errors import map_error
-from .execution import execute
+from .execution import application_scope, execute
 from .output import emit_result
 
 
@@ -183,9 +182,7 @@ def _stream_bugs(context: AppContext, query: BugQuery, output: Path | None) -> N
             if temporary:
                 temporary.parent.mkdir(parents=True, exist_ok=True)
                 stream = temporary.open("w", encoding="utf-8", newline="\n")
-            async with ApplicationRuntime(
-                context.profile, concurrency=context.concurrency
-            ) as application:
+            async with application_scope(context) as application:
                 backend = application.backend_name
                 async for item in application.bugs.iter(query):
                     record = _stream_record(

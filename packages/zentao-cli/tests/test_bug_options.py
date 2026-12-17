@@ -16,7 +16,7 @@ from zentao_cli.modules.bugs.adapters.creation import (
     build_assignables,
     build_form_options,
 )
-from zentao_cli.modules.bugs.creation import BugCreationService
+from zentao_cli.modules.bugs.creation_discovery import BugCreationService
 from zentao_cli.modules.bugs.creation_models import BugFormOptions
 from zentao_cli.modules.bugs.enums import AssigneeEvidence, BugPriority, BugSeverity
 from zentao_cli.modules.catalog.models import PersonReference

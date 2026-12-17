@@ -1,26 +1,22 @@
-"""Comments and generic operation execution over registered business handlers."""
+"""Comment planning and execution over the journaled operation pipeline."""
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
-from uuid import UUID
 
 import click
 
 from zentao_cli.application import ZentaoApplication
-from zentao_cli.domain import CommandError
-from zentao_cli.domain.errors import ErrorCode
 from zentao_cli.domain.json import parse_json_object
 from zentao_cli.modules.bugs.mutation_models import CommentPlan
 from zentao_cli.platform.operations.models import OperationResult
 
 from .context import AppContext
-from .execution import execute, execute_local
+from .execution import execute
 from .plan_output import ensure_output_available, plan_response, write_plan
 
 
-def register_mutations(system: click.Group, bugs: click.Group, ops: click.Group) -> None:
+def register_comments(bugs: click.Group) -> None:
     @bugs.command("comment")
     @click.argument("bug_id", type=click.IntRange(min=1))
     @click.option("--inspect", "inspect_mode", is_flag=True)
@@ -85,63 +81,5 @@ def register_mutations(system: click.Group, bugs: click.Group, ops: click.Group)
 
         execute(context, "qa.bug.comment", run)
 
-    @system.group("capability")
-    def capabilities() -> None:
-        """Discover implemented operations; server permissions require object inspection."""
 
-    @capabilities.command("list")
-    @click.pass_obj
-    def list_capabilities(context: AppContext) -> None:
-        from zentao_cli.application.capabilities import capability_catalog
-
-        execute_local(
-            context,
-            "system.capability.list",
-            lambda: [item.model_dump(mode="json") for item in capability_catalog()],
-        )
-
-    @capabilities.command("show")
-    @click.argument("operation")
-    @click.pass_obj
-    def show_capability(context: AppContext, operation: str) -> None:
-        from zentao_cli.application.capabilities import capability_catalog
-
-        def run() -> OperationResult:
-            for item in capability_catalog():
-                if item.operation == operation:
-                    return item.model_dump(mode="json")
-            raise CommandError(ErrorCode.CAPABILITY_UNAVAILABLE, "未注册的操作名称")
-
-        execute_local(context, "system.capability.show", run)
-
-    @ops.command("apply")
-    @click.option(
-        "--plan-file", required=True, type=click.Path(exists=True, dir_okay=False, path_type=Path)
-    )
-    @click.pass_obj
-    def apply_operation(context: AppContext, plan_file: Path) -> None:
-        async def run(app: ZentaoApplication) -> OperationResult:
-            plan = parse_json_object(json.loads(plan_file.read_text(encoding="utf-8-sig")))
-            if not isinstance(plan, dict):
-                raise CommandError(ErrorCode.INVALID_PLAN, "计划必须为 JSON 对象")
-            return await app.ops.apply(plan)
-
-        execute(context, "ops.apply", run)
-
-    @ops.command("show")
-    @click.argument("operation_id", type=click.UUID)
-    @click.pass_obj
-    def show_operation(context: AppContext, operation_id: UUID) -> None:
-        execute(context, "ops.show", lambda app: app.ops.show(str(operation_id)))
-
-    @ops.command("verify")
-    @click.argument("operation_id", type=click.UUID)
-    @click.pass_obj
-    def verify_operation(context: AppContext, operation_id: UUID) -> None:
-        execute(context, "ops.verify", lambda app: app.ops.verify(str(operation_id)))
-
-    @ops.command("resume")
-    @click.argument("operation_id", type=click.UUID)
-    @click.pass_obj
-    def resume_operation(context: AppContext, operation_id: UUID) -> None:
-        execute(context, "ops.resume", lambda app: app.ops.resume(str(operation_id)))
+__all__ = ["register_comments"]

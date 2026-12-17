@@ -14,10 +14,10 @@ from zentao_cli.domain.json import JsonObject, parse_json_object
 from zentao_cli.domain.limits import RAW_MAX_BYTES
 from zentao_cli.files import write_json_atomic
 from zentao_cli.platform.raw import RawView
-from zentao_cli.utils.repl_skin import ReplSkin
 
 from .context import AppContext
 from .execution import execute
+from .repl import ReplSkin
 
 
 def register_resources(system: click.Group, debug: click.Group, root: click.Group) -> None:

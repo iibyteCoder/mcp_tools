@@ -4,7 +4,6 @@ from uuid import uuid4
 
 from zentao_cli.domain import CommandError
 from zentao_cli.domain.json import JsonObject
-from zentao_cli.modules.catalog.service import CatalogService
 from zentao_cli.platform.operations.messages import AT_LEAST_ONE_FIELD, TARGET_CHANGED
 from zentao_cli.platform.operations.models import JournalRecord, OperationError
 from zentao_cli.platform.operations.store import OperationStore
@@ -22,7 +21,7 @@ from .models import (
     TaskPrecondition,
 )
 from .policy import edit_rejection, expected_state
-from .ports import TaskPort
+from .ports import CatalogQueryPort, TaskPort
 
 
 class TaskService:
@@ -31,7 +30,7 @@ class TaskService:
     whole_state_readback = True
 
     def __init__(
-        self, port: TaskPort, store: OperationStore, catalog: CatalogService | None = None
+        self, port: TaskPort, store: OperationStore, catalog: CatalogQueryPort | None = None
     ) -> None:
         self.port, self.store, self.catalog = port, store, catalog
         self.pipeline = OperationPipeline(store)

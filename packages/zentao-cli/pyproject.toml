@@ -94,7 +94,7 @@ module = [
   # click's RootGroup.main() override signature.
   "zentao_cli.presentation.cli",
   # prompt_toolkit ReplSkin input override signature.
-  "zentao_cli.utils.repl_skin",
+  "zentao_cli.presentation.repl",
 ]
 disallow_any_explicit = false
 

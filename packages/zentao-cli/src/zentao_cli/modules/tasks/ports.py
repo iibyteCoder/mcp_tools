@@ -4,10 +4,17 @@ from collections.abc import Mapping
 from typing import Protocol
 
 from zentao_cli.domain.json import JsonObject
+from zentao_cli.modules.catalog.models import ProjectSummary
 from zentao_cli.platform.operations.models import JournalRecord, OperationResult
 
 from .enums import TaskWriteAction
 from .models import Task, TaskEdit, TaskPrecondition
+
+
+class CatalogQueryPort(Protocol):
+    """The only catalog capability task scoping needs: list visible projects."""
+
+    async def projects(self) -> tuple[ProjectSummary, ...]: ...
 
 
 class TaskPort(Protocol):

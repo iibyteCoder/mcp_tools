@@ -11,7 +11,7 @@ from zentao_cli.workflows.daily.models import Coverage, DailyFailure, ExportForm
 
 
 async def test_daily_rejects_oversized_explicit_scope_before_reading(monkeypatch):
-    monkeypatch.setattr("zentao_cli.workflows.daily.MAX_TASKS", 2)
+    monkeypatch.setattr("zentao_cli.workflows.daily.service.MAX_TASKS", 2)
 
     class UnreadEfforts(Efforts):
         async def records(self, *args):

@@ -11,7 +11,6 @@ import click
 from db_cli_kit.stdio import enforce_utf8_stdio
 
 from zentao_cli import __version__
-from zentao_cli.composition import profile_service
 from zentao_cli.domain import BackendName, CommandError, CommandResult, Profile
 from zentao_cli.domain.errors import ErrorCode
 from zentao_cli.domain.limits import DEFAULT_CONCURRENCY, MAX_CONCURRENCY, TIMEOUT_MIN
@@ -24,12 +23,15 @@ from zentao_cli.workflows.daily import rendering as daily_rendering
 from .access_commands import register_access
 from .assignment_commands import register_assignment
 from .bug_commands import register_bugs
+from .capability_commands import register_capabilities
 from .catalog_commands import register_catalog
+from .comment_commands import register_comments
 from .config_commands import register_config, render_profiles
 from .context import AppContext
 from .creation_commands import register_creation
 from .errors import map_error
-from .mutation_commands import register_mutations
+from .execution import profile_service
+from .ops_commands import register_operations
 from .output import emit_result, register_renderer
 from .resolution_commands import register_resolution
 from .resource_commands import register_resources
@@ -209,7 +211,9 @@ bugs_group = register_bugs(qa_group)
 register_creation(bugs_group)
 register_resolution(bugs_group)
 register_assignment(bugs_group)
-register_mutations(system_group, bugs_group, ops_group)
+register_comments(bugs_group)
+register_capabilities(system_group)
+register_operations(ops_group)
 register_resources(system_group, debug_group, cli)
 register_work(project_group, work_group)
 

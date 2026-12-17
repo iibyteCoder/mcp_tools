@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 from zentao_cli.application.ports import ConnectionPort
 from zentao_cli.application.services import FileService, RawService
 from zentao_cli.domain import AuthenticationState, BackendCapabilities, IdentitySummary, ProbeResult
-from zentao_cli.modules.bugs.creation import BugCreationService
+from zentao_cli.modules.bugs.creation_discovery import BugCreationService
 from zentao_cli.modules.bugs.operations import BugOperations
 from zentao_cli.modules.bugs.service import BugQueryService
 from zentao_cli.modules.catalog.service import CatalogService

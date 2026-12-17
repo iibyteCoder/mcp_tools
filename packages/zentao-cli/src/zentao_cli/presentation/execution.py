@@ -1,15 +1,21 @@
-"""Run one application operation and render one canonical result."""
+"""Run one application operation and render one canonical result.
+
+This module is the single composition entry point inside presentation: it owns
+the only ``composition`` import, so command modules reach the wired application
+graph through these helpers instead of constructing a runtime themselves.
+"""
 
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
 from typing import TypeVar
 
 import click
 
 from zentao_cli.application import ZentaoApplication
-from zentao_cli.composition import ApplicationRuntime
+from zentao_cli.composition import ApplicationRuntime, access_service, profile_service
 from zentao_cli.domain import CommandResult
 
 from .context import AppContext
@@ -17,6 +23,16 @@ from .errors import map_error
 from .output import emit_result
 
 T = TypeVar("T")
+
+
+@asynccontextmanager
+async def application_scope(context: AppContext) -> AsyncIterator[ZentaoApplication]:
+    """Connect once and expose the wired application graph to one command."""
+
+    async with ApplicationRuntime(
+        context.profile, concurrency=context.concurrency
+    ) as application:
+        yield application
 
 
 def _absent_backend() -> str | None:
@@ -67,9 +83,7 @@ def execute(
 
     def run() -> T:
         async def connect_and_run() -> T:
-            async with ApplicationRuntime(
-                context.profile, concurrency=context.concurrency
-            ) as application:
+            async with application_scope(context) as application:
                 captured["backend"] = application.backend_name
                 return await operation(application)
 
@@ -99,4 +113,11 @@ def execute_async(
     _run_and_emit(context, command, lambda: asyncio.run(run()))
 
 
-__all__ = ["execute", "execute_async", "execute_local"]
+__all__ = [
+    "access_service",
+    "application_scope",
+    "execute",
+    "execute_async",
+    "execute_local",
+    "profile_service",
+]

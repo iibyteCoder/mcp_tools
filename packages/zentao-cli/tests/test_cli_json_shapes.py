@@ -33,7 +33,7 @@ from click.testing import CliRunner
 from zentao_cli.adapters.config import CredentialSource, ResolvedCredential
 from zentao_cli.composition import ApplicationRuntime
 from zentao_cli.domain import Profile
-from zentao_cli.presentation import bug_commands, cli, execution
+from zentao_cli.presentation import cli, execution
 
 _BASE_ARGS = [
     "--json",
@@ -404,7 +404,6 @@ def _invoke_fixture(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Any:
     def invoke(*args: str) -> tuple[dict[str, Any], int]:
         offline = _offline_runtime(httpx.MockTransport(_Handler()))
         monkeypatch.setattr(execution, "ApplicationRuntime", offline)
-        monkeypatch.setattr(bug_commands, "ApplicationRuntime", offline)
         result = CliRunner().invoke(cli, [*_BASE_ARGS, *args])
         return json.loads(result.output), result.exit_code
 

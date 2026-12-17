@@ -4,13 +4,12 @@ from __future__ import annotations
 
 import click
 
-from zentao_cli.composition import profile_service
 from zentao_cli.domain import BackendName, Profile
 from zentao_cli.domain.json import JsonObject
 from zentao_cli.domain.limits import DEFAULT_TIMEOUT, TIMEOUT_MIN
 
 from .context import AppContext
-from .execution import execute_local
+from .execution import execute_local, profile_service
 
 
 def register_config(root: click.Group) -> None:
