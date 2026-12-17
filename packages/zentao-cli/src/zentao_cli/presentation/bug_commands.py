@@ -13,7 +13,7 @@ from zentao_cli.application import ZentaoApplication
 from zentao_cli.domain import CommandResult
 from zentao_cli.domain.json import JsonObject
 from zentao_cli.domain.limits import DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE
-from zentao_cli.files import replace_with_retry
+from zentao_cli.files import write_stream_atomic
 from zentao_cli.modules.bugs.models import BugQuery, BugScope, BugStatus
 from zentao_cli.security import sanitize_external
 
@@ -173,52 +173,43 @@ def _query(
 
 
 def _stream_bugs(context: AppContext, query: BugQuery, output: Path | None) -> None:
-    async def run() -> tuple[int, str | None, str]:
-        target = output.expanduser().resolve() if output else None
-        temporary = target.with_name(f".{target.name}.part") if target else None
-        stream = None
+    target = output.expanduser().resolve() if output else None
+
+    async def produce(stream: TextIO | None) -> tuple[int, str | None, str]:
         count = 0
-        try:
-            if temporary:
-                temporary.parent.mkdir(parents=True, exist_ok=True)
-                stream = temporary.open("w", encoding="utf-8", newline="\n")
-            async with application_scope(context) as application:
-                backend = application.backend_name
-                async for item in application.bugs.iter(query):
-                    record = _stream_record(
-                        "item",
-                        sanitize_external(item),
-                        context.profile.name,
-                        backend,
-                    )
-                    _write_record(record, stream)
-                    count += 1
-                summary = _stream_record(
-                    "summary",
-                    {"returned": count, "output": str(target) if target else None},
+        async with application_scope(context) as application:
+            backend = application.backend_name
+            async for item in application.bugs.iter(query):
+                record = _stream_record(
+                    "item",
+                    sanitize_external(item),
                     context.profile.name,
                     backend,
                 )
-                _write_record(summary, stream)
-            if stream:
-                stream.close()
-                stream = None
-                assert temporary is not None and target is not None
-                replace_with_retry(temporary, target)
-            return count, str(target) if target else None, backend
-        finally:
-            if stream:
-                stream.close()
-            if temporary:
-                temporary.unlink(missing_ok=True)
+                _write_record(record, stream)
+                count += 1
+            summary = _stream_record(
+                "summary",
+                {"returned": count, "output": str(target) if target else None},
+                context.profile.name,
+                backend,
+            )
+            _write_record(summary, stream)
+        return count, str(target) if target else None, backend
+
+    async def run() -> tuple[int, str | None, str]:
+        if target is None:
+            return await produce(None)
+        async with write_stream_atomic(target) as stream:
+            return await produce(stream)
 
     try:
-        count, target, backend = asyncio.run(run())
+        count, target_text, backend = asyncio.run(run())
         if output:
             emit_result(
                 CommandResult.success(
                     "qa.bug.list",
-                    {"returned": count, "output": target},
+                    {"returned": count, "output": target_text},
                     profile=context.profile.name,
                     backend=backend,
                 ),

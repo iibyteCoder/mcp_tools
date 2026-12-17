@@ -46,7 +46,7 @@ composition -> typed services + platform operations registry
 
 ## 写入能力扩展（3.1）
 
-`platform/operations/` 提供记录存储、显式操作注册、发送前记录和核验调度。Bug 的 `comments.py`、`resolution.py`、`operations.py` 及任务/工时服务提供业务特有的验证。`OperationStore` 保存带摘要的计划和步骤状态，以进程锁防止同一操作竞争。计划模型归业务模块，`bootstrap/capabilities.py` 组合模块离线能力声明，服务器支持与对象权限保持 unknown 直到取得证据。
+`platform/operations/` 提供记录存储、显式操作注册、发送前记录和核验调度。Bug 的 `comments.py`、`resolution.py`、`operations.py` 及任务/工时服务提供业务特有的验证。`OperationStore` 保存带摘要的计划和步骤状态，以进程锁防止同一操作竞争。计划模型归业务模块，`application/capabilities.py` 组合模块离线能力声明，服务器支持与对象权限保持 unknown 直到取得证据。
 
 新模块通过 `OperationRegistry.register(operation, handler)` 接入 `ops apply/verify/resume`，无需修改中央操作分支。处理器实现 apply、verify、resume；尚未提交的计划不能核验为成功，已尝试但结果未知的写入只能回读。旧版操作记录仍可用 `ops show` 查看，但不再核验：缺少当前 `schema_version` 的解决记录在 verify/resume 时返回 `UNSUPPORTED_RECORD`，需用当前版本重新生成计划。
 
@@ -76,7 +76,7 @@ Bug assign 复用通用冻结变更工作流：计划固定服务器范围、当
 - 单范围按页异步迭代；多范围使用生产者、有限队列和背压。
 - 批量详情和附件使用 `TaskGroup` 与 `Semaphore`。
 - 普通本地文件继续同步流式写入，不用线程池伪装异步。
-- 所有本地提交经 `adapters/files.py` 的短退避原子替换；导出事务保留交接前已有的 Windows 占用重试语义。
+- 所有本地提交经 `zentao_cli/files.py` 的短退避原子替换（含流式写入的 `.part` 提交）；导出事务保留交接前已有的 Windows 占用重试语义。
 
 ## 机器输出
 

@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 import keyring
+import tomli_w
 from platformdirs import user_config_path
 
 from zentao_cli.domain import BackendName, ConfigurationError, Profile, normalize_base_url
@@ -84,29 +85,6 @@ def list_profiles(path: Path | None = None) -> list[str]:
     return sorted(str(name) for name in profiles) if isinstance(profiles, dict) else []
 
 
-def _toml_string(value: str) -> str:
-    escaped = value.replace("\\", "\\\\").replace('"', '\\"')
-    return f'"{escaped}"'
-
-
-def _serialize(document: dict[str, Any]) -> str:
-    lines = [
-        f"default_profile = {_toml_string(str(document.get('default_profile', 'default')))}",
-        "",
-    ]
-    profiles = document.get("profiles", {})
-    for name in sorted(profiles):
-        raw = profiles[name]
-        lines.append(f"[profiles.{_toml_string(str(name))}]")
-        lines.append(f"base_url = {_toml_string(str(raw.get('base_url', '')))}")
-        lines.append(f"account = {_toml_string(str(raw.get('account', '')))}")
-        lines.append(f"backend = {_toml_string(str(raw.get('backend', BackendName.AUTO)))}")
-        lines.append(f"timeout = {float(raw.get('timeout', DEFAULT_TIMEOUT))}")
-        lines.append(f"verify_tls = {'true' if raw.get('verify_tls', True) else 'false'}")
-        lines.append("")
-    return "\n".join(lines)
-
-
 def save_profile(profile: Profile, *, make_default: bool = False, path: Path | None = None) -> Path:
     try:
         BackendName(profile.backend)
@@ -119,17 +97,22 @@ def save_profile(profile: Profile, *, make_default: bool = False, path: Path | N
     profiles = document.setdefault("profiles", {})
     if not isinstance(profiles, dict):
         raise ConfigurationError("profiles must be a TOML table")
-    values = profile.model_dump(mode="json")
+    existing = profiles.get(profile.name)
+    # Unknown keys inside the profile table survive a rewrite: they may belong to
+    # a newer CLI or another tool sharing the file.
+    values: dict[str, Any] = dict(existing) if isinstance(existing, dict) else {}
+    values.update(profile.model_dump(mode="json"))
     values.pop("name")
     values["base_url"] = normalize_base_url(profile.base_url)
     profiles[profile.name] = values
     if make_default or not document.get("default_profile"):
         document["default_profile"] = profile.name
     target.parent.mkdir(parents=True, exist_ok=True)
+    content = tomli_w.dumps(document)
     fd, temporary_name = tempfile.mkstemp(prefix="config-", suffix=".toml", dir=target.parent)
     try:
         with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as stream:
-            stream.write(_serialize(document))
+            stream.write(content)
             stream.flush()
             os.fsync(stream.fileno())
         os.replace(temporary_name, target)

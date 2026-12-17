@@ -12,7 +12,6 @@ from zentao_cli.adapters.rest import RestV1Backend
 from zentao_cli.domain import (
     ApiError,
     BackendCapabilities,
-    ConfigurationError,
     DownloadResult,
     IdentitySummary,
 )
@@ -36,37 +35,22 @@ from zentao_cli.modules.bugs.models import (
     Page,
 )
 from zentao_cli.modules.catalog.models import PersonReference
-from zentao_cli.platform.operations.messages import UNSUPPORTED_BACKEND
-
-
-def _records(value: Any) -> list[Mapping[str, Any]]:
-    if isinstance(value, dict):
-        value = list(value.values())
-    if not isinstance(value, list):
-        return []
-    return [item for item in value if isinstance(item, dict)]
-
-
-def _integer(value: Any) -> int | None:
-    try:
-        return int(value) if value not in (None, "") else None
-    except (TypeError, ValueError):
-        return None
+from zentao_cli.platform.vendor import AdapterBinding, integer, records, resource_adapter
 
 
 def _bug_summary(raw: Mapping[str, Any]) -> BugSummary:
-    bug_id = _integer(raw.get("id"))
+    bug_id = integer(raw.get("id"))
     if bug_id is None:
         raise ApiError("Bug 缺少有效 ID")
     return BugSummary(
         id=bug_id,
         title=str(raw.get("title") or ""),
         status=str(raw.get("status") or ""),
-        project_id=_integer(raw.get("project")),
-        product_id=_integer(raw.get("product")),
+        project_id=integer(raw.get("project")),
+        product_id=integer(raw.get("product")),
         assigned_to=str(raw.get(BugVendorField.ASSIGNED_TO.value) or "") or None,
-        severity=_integer(raw.get("severity")),
-        priority=_integer(raw.get("pri")),
+        severity=integer(raw.get("severity")),
+        priority=integer(raw.get("pri")),
         opened_by=str(raw.get("openedBy") or "") or None,
     )
 
@@ -90,9 +74,9 @@ class BugGateway:
 
     async def _bug_page(self, query: BugQuery, target_id: int | None, page: int) -> Page:
         data = await self.connection.read(
-            lambda backend: resource_adapter(backend).bug_page(query, target_id, page)
+            lambda backend: _adapter(backend).bug_page(query, target_id, page)
         )
-        raw_items = _records(data.get("bugs", data.get("data", [])))
+        raw_items = records(data.get("bugs", data.get("data", [])))
         items = [_bug_summary(raw) for raw in raw_items]
         allowed = {status.value for status in query.statuses if status is not BugStatus.ALL}
         if allowed:
@@ -104,7 +88,7 @@ class BugGateway:
             items = [item for item in items if needle in item.title.casefold()]
         raw_pager = data.get("pager")
         pager: Mapping[str, Any] = raw_pager if isinstance(raw_pager, dict) else {}
-        total = _integer(pager.get("recTotal") or data.get("recTotal"))
+        total = integer(pager.get("recTotal") or data.get("recTotal"))
         has_more = (
             page * query.page_size < total
             if total is not None
@@ -182,7 +166,7 @@ class BugGateway:
         return tuple([item async for item in self.iter_bugs(query)])
 
     async def bug(self, bug_id: int) -> BugDetail:
-        data = await self.connection.read(lambda backend: resource_adapter(backend).bug(bug_id))
+        data = await self.connection.read(lambda backend: _adapter(backend).bug(bug_id))
         return build_bug_detail(data)
 
     async def bug_details(self, bug_ids: Sequence[int]) -> tuple[BugDetail, ...]:
@@ -205,31 +189,31 @@ class BugGateway:
 
     async def resolve_bug(self, bug_id: int, payload: Mapping[str, str]) -> dict[str, Any]:
         return await self.connection.write(
-            lambda backend: resource_adapter(backend).resolve_bug(bug_id, payload)
+            lambda backend: _adapter(backend).resolve_bug(bug_id, payload)
         )
 
     async def assign_bug(self, bug_id: int, assigned_to: str) -> dict[str, Any]:
         return await self.connection.write(
-            lambda backend: resource_adapter(backend).assign_bug(bug_id, assigned_to)
+            lambda backend: _adapter(backend).assign_bug(bug_id, assigned_to)
         )
 
     async def comment_bug(
         self, bug_id: int, body: str, uid: str, images: tuple[int, ...] = ()
     ) -> dict[str, Any]:
         return await self.connection.write(
-            lambda backend: resource_adapter(backend).comment_bug(bug_id, body, uid, images)
+            lambda backend: _adapter(backend).comment_bug(bug_id, body, uid, images)
         )
 
     async def upload_image(self, name: str, content: bytes, uid: str) -> dict[str, Any]:
         return await self.connection.write(
-            lambda backend: resource_adapter(backend).upload_image(name, content, uid)
+            lambda backend: _adapter(backend).upload_image(name, content, uid)
         )
 
     async def edit_comment(
         self, action_id: int, body: str, uid: str, images: tuple[int, ...] = ()
     ) -> dict[str, Any]:
         return await self.connection.write(
-            lambda backend: resource_adapter(backend).edit_comment(action_id, body, uid, images)
+            lambda backend: _adapter(backend).edit_comment(action_id, body, uid, images)
         )
 
     async def form_options(self, product_id: int, project_id: int | None) -> BugFormOptions:
@@ -261,9 +245,15 @@ class BugGateway:
         )
 
 
-def resource_adapter(backend: BackendPort) -> LegacyBugAdapter | RestBugAdapter:
-    if isinstance(backend, LegacySessionBackend):
-        return LegacyBugAdapter(backend)
-    if isinstance(backend, RestV1Backend):
-        return RestBugAdapter(backend)
-    raise ConfigurationError(UNSUPPORTED_BACKEND)
+_BUG_ADAPTERS: AdapterBinding[
+    LegacySessionBackend, RestV1Backend, LegacyBugAdapter | RestBugAdapter
+] = AdapterBinding(
+    legacy_backend=LegacySessionBackend,
+    legacy_factory=LegacyBugAdapter,
+    rest_backend=RestV1Backend,
+    rest_factory=RestBugAdapter,
+)
+
+
+def _adapter(backend: BackendPort) -> LegacyBugAdapter | RestBugAdapter:
+    return resource_adapter(backend, _BUG_ADAPTERS)

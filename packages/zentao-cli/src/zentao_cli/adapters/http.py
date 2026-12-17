@@ -13,7 +13,7 @@ from pydantic import JsonValue
 
 from zentao_cli.domain import ApiError, AuthenticationError, DownloadResult, SessionExpiredError
 from zentao_cli.domain.json import JsonObject
-from zentao_cli.files import replace_with_retry
+from zentao_cli.files import write_stream_atomic
 
 DOWNLOAD_CHUNK_SIZE = 256 * 1024
 CONTENT_TYPE_HEADER = "Content-Type"
@@ -161,23 +161,18 @@ class HttpBackend:
 
     async def stream_file(self, path: str, destination: Path) -> DownloadResult:
         destination = destination.expanduser().resolve()
-        destination.parent.mkdir(parents=True, exist_ok=True)
-        temporary = destination.with_name(f".{destination.name}.part")
         size = 0
-        try:
+        content_type = "application/octet-stream"
+        async with write_stream_atomic(destination, binary=True) as stream:
             async with self.http.stream("GET", path, follow_redirects=True) as response:
                 raise_http(response)
                 content_type = response.headers.get("content-type", "application/octet-stream")
-                with temporary.open("wb") as stream:
-                    async for chunk in response.aiter_bytes(chunk_size=DOWNLOAD_CHUNK_SIZE):
-                        stream.write(chunk)
-                        size += len(chunk)
+                async for chunk in response.aiter_bytes(chunk_size=DOWNLOAD_CHUNK_SIZE):
+                    stream.write(chunk)
+                    size += len(chunk)
             if size == 0:
                 raise ApiError(f"禅道返回了空文件：{path}")
-            replace_with_retry(temporary, destination)
-            return DownloadResult(path=destination, size=size, content_type=content_type)
-        finally:
-            temporary.unlink(missing_ok=True)
+        return DownloadResult(path=destination, size=size, content_type=content_type)
 
 
 __all__ = [

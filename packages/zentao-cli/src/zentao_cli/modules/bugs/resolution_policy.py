@@ -4,8 +4,6 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
-from pydantic import JsonValue
-
 from zentao_cli.domain.json import JsonObject, parse_json_object
 from zentao_cli.modules.bugs.enums import BugActionType, BugVendorField
 from zentao_cli.modules.bugs.models import BugDetail, BugStatus
@@ -13,6 +11,7 @@ from zentao_cli.modules.bugs.permissions import permission_denied
 from zentao_cli.modules.bugs.resolution_models import Resolution, ResolveIntent
 from zentao_cli.modules.catalog.builds import BuildReference
 from zentao_cli.modules.catalog.models import EntityReference
+from zentao_cli.platform.vendor import integer
 
 
 def allowed_builds(detail: BugDetail) -> tuple[BuildReference, ...]:
@@ -38,8 +37,8 @@ def allowed_builds(detail: BugDetail) -> tuple[BuildReference, ...]:
             BuildReference(
                 id=build_id,
                 name=str(raw.get("name") or raw.get("title") or value or build_id),
-                project_id=_integer(raw.get("project")) or project_id,
-                product_id=_integer(raw.get("product")) or product_id,
+                project_id=integer(raw.get("project")) or project_id,
+                product_id=integer(raw.get("product")) or product_id,
             )
         )
     return tuple(result)
@@ -92,15 +91,8 @@ def matches_resolution(
     return True
 
 
-def _integer(value: JsonValue) -> int | None:
-    try:
-        return int(value) if isinstance(value, (str, int, float)) and value != "" else None
-    except (TypeError, ValueError):
-        return None
-
-
 def _reference_id(reference: EntityReference | None) -> int | None:
-    return _integer(reference.id) if reference is not None else None
+    return integer(reference.id) if reference is not None else None
 
 
 def resolution_permission_denied(detail: BugDetail) -> bool:

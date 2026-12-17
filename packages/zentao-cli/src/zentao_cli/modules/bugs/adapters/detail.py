@@ -22,20 +22,7 @@ from zentao_cli.modules.bugs.models import (
     HistoryChange,
 )
 from zentao_cli.modules.catalog.models import EntityReference, PersonReference
-
-
-def _records(value: Any) -> tuple[Mapping[str, Any], ...]:
-    candidates = (
-        value.values() if isinstance(value, Mapping) else value if isinstance(value, list) else ()
-    )
-    return tuple(item for item in candidates if isinstance(item, Mapping))
-
-
-def _integer(value: Any) -> int | None:
-    try:
-        return int(value) if value not in (None, "") else None
-    except (TypeError, ValueError):
-        return None
+from zentao_cli.platform.vendor import integer, records
 
 
 def _text(value: Any) -> str:
@@ -51,7 +38,7 @@ def _entity(identifier: Any, name: Any = "") -> EntityReference | None:
     identifier_text, name_text = _text(identifier), _text(name)
     if identifier_text in {"", "0"} and not name_text:
         return None
-    numeric = _integer(identifier)
+    numeric = integer(identifier)
     return EntityReference(
         id=numeric if numeric is not None else identifier_text or None, name=name_text
     )
@@ -92,11 +79,11 @@ def _actions(
     data: Mapping[str, Any], users: Mapping[str, Any], builds: Mapping[str, Any]
 ) -> tuple[BugAction, ...]:
     result: list[BugAction] = []
-    for raw in _records(data.get("actions")):
+    for raw in records(data.get("actions")):
         histories = tuple(
             HistoryChange(
-                id=_integer(item.get("id")),
-                action_id=_integer(item.get("action")),
+                id=integer(item.get("id")),
+                action_id=integer(item.get("action")),
                 field=_text(item.get("field")),
                 old=_text(item.get("old")),
                 new=_text(item.get("new")),
@@ -109,13 +96,13 @@ def _actions(
                 diff=_text(item.get("diff")),
                 raw=item,
             )
-            for item in _records(raw.get("history"))
+            for item in records(raw.get("history"))
         )
         comment, action = _text(raw.get("comment")), _text(raw.get("action"))
         extra = _text(raw.get("extra"))
         result.append(
             BugAction(
-                id=_integer(raw.get("id")),
+                id=integer(raw.get("id")),
                 action=action,
                 action_label=ACTION_LABELS.get(action, action or "未知操作"),
                 actor=_person(raw.get("actor"), users) or PersonReference(),
@@ -144,8 +131,8 @@ def _context(
         else _entity(bug.get("module"), module_raw)
     )
     module_path = tuple(
-        EntityReference(id=_integer(item.get("id")), name=_text(item.get("name")))
-        for item in _records(data.get("modulePath"))
+        EntityReference(id=integer(item.get("id")), name=_text(item.get("name")))
+        for item in records(data.get("modulePath"))
     )
     opened_builds = tuple(
         entity
@@ -188,8 +175,8 @@ def _attachments(
     for action in actions:
         for file_id, extension in file_references(action.comment_html):
             add(file_id, extension, f"action:{action.id or 'unknown'}")
-    for raw in _records(bug.get("files")):
-        metadata_id = _integer(raw.get("id"))
+    for raw in records(bug.get("files")):
+        metadata_id = integer(raw.get("id"))
         extension = _text(raw.get("extension")).lower()
         if metadata_id is not None and extension:
             add(metadata_id, extension, "metadata", raw)
@@ -202,7 +189,7 @@ def _attachments(
                 id=file_id,
                 extension=extension,
                 title=_text(raw.get("title")),
-                size=_integer(raw.get("size")),
+                size=integer(raw.get("size")),
                 added_by=_person(raw.get("addedBy"), users),
                 added_date=_text(raw.get("addedDate")),
                 web_path=_text(raw.get("webPath")),
@@ -219,7 +206,7 @@ def build_bug_detail(data: Mapping[str, Any]) -> BugDetail:
     if not isinstance(bug_value, Mapping):
         raise ApiError("Bug 详情中缺少 bug 对象")
     bug = bug_value
-    actual_id = _integer(bug.get("id"))
+    actual_id = integer(bug.get("id"))
     if actual_id is None:
         raise ApiError("Bug 详情缺少有效 ID")
     users_value, builds_value = data.get("users"), data.get("builds")
@@ -230,8 +217,8 @@ def build_bug_detail(data: Mapping[str, Any]) -> BugDetail:
         id=actual_id,
         title=_text(bug.get("title")),
         status=_text(bug.get("status")),
-        severity=_integer(bug.get("severity")),
-        priority=_integer(bug.get("pri")),
+        severity=integer(bug.get("severity")),
+        priority=integer(bug.get("pri")),
         bug_type=_text(bug.get("type")),
         steps=steps,
         steps_text=html_to_text(steps),

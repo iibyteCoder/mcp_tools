@@ -9,21 +9,29 @@ import json
 from collections.abc import Mapping
 
 import click
-from rich.console import Console
-from rich.table import Table
 
-_console = Console()
+from zentao_cli.domain.access import DomainModel
+from zentao_cli.rendering.table import render_table
+
+from .models import BugSummary
+
+_BUG_COLUMNS: tuple[str, ...] = ("id", "title", "status", "severity", "priority", "assigned_to")
+
+
+class _BugListInput(DomainModel):
+    """Renderer projection: the table only needs the rows; the envelope count may follow."""
+
+    bugs: tuple[BugSummary, ...]
+    returned: int | None = None
 
 
 def render_list(data: object) -> None:
-    rows = data.get("bugs", []) if isinstance(data, dict) else []
-    table = Table(title="Bugs")
-    columns = ("id", "title", "status", "severity", "priority", "assigned_to")
-    for column in columns:
-        table.add_column(column)
-    for row in rows:
-        table.add_row(*(str(row.get(column) or "") for column in columns))
-    _console.print(table)
+    payload = _BugListInput.model_validate(data)
+    rows: list[Mapping[str, object]] = []
+    for bug in payload.bugs:
+        values = bug.model_dump(mode="json")
+        rows.append({column: str(values.get(column) or "") for column in _BUG_COLUMNS})
+    render_table("Bugs", _BUG_COLUMNS, rows)
     click.echo(f"Returned: {len(rows)}")
 
 

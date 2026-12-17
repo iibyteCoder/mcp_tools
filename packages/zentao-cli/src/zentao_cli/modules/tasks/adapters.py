@@ -23,6 +23,7 @@ from zentao_cli.adapters.legacy import LegacySessionBackend
 from zentao_cli.adapters.ports import BackendPort
 from zentao_cli.domain import ApiError, BackendState, CommandError
 from zentao_cli.domain.json import JsonObject, parse_json_object
+from zentao_cli.platform.vendor import required_records
 
 from .enums import TaskActionField, TaskError, TaskField, TaskVendorField, TaskWriteAction
 from .limits import DEFAULT_TASK_LIMIT, MAX_TASKS_PER_PROJECT, TASK_PAGE_SIZE
@@ -32,6 +33,7 @@ from .write_specs import TASK_FORM_FIELDS, action_spec
 
 _TASK_KEY: Final = "task"
 _ACTIONS_KEY: Final = "actions"
+_RECORD_ERROR: Final = "Expected a vendor record collection"
 
 # Vendor defaults for keys the JSON view may omit; the form needs every key.
 _FORM_DEFAULTS: Final[Mapping[TaskVendorField, str]] = {
@@ -54,16 +56,7 @@ _LEGACY_EDIT_FIELDS: Final[Mapping[TaskField, TaskVendorField]] = {
 
 
 def rows(value: JsonValue) -> list[JsonObject]:
-    if isinstance(value, dict):
-        value = list(value.values())
-    if not isinstance(value, list):
-        raise ApiError("Expected a vendor record collection")
-    result: list[JsonObject] = []
-    for row in value:
-        if not isinstance(row, dict):
-            raise ApiError("Expected a vendor record collection")
-        result.append(row)
-    return result
+    return required_records(value, _RECORD_ERROR)
 
 
 def task_model(raw: JsonObject) -> Task:

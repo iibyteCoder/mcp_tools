@@ -7,7 +7,10 @@ import os
 import stat
 import tempfile
 import time
+from collections.abc import AsyncIterator
+from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from pathlib import Path
+from typing import BinaryIO, Literal, TextIO, cast, overload
 
 from zentao_cli.domain import ConfigurationError
 from zentao_cli.security import sanitize_external
@@ -75,4 +78,59 @@ def write_json_atomic(destination: Path, value: object, *, overwrite: bool = Fal
     return len(content.encode("utf-8"))
 
 
-__all__ = ["is_link_or_junction", "replace_with_retry", "write_json_atomic"]
+@overload
+def write_stream_atomic(destination: Path) -> AbstractAsyncContextManager[TextIO]: ...
+
+
+@overload
+def write_stream_atomic(
+    destination: Path, *, binary: Literal[True]
+) -> AbstractAsyncContextManager[BinaryIO]: ...
+
+
+def write_stream_atomic(
+    destination: Path, *, binary: bool = False
+) -> AbstractAsyncContextManager[TextIO | BinaryIO]:
+    """Stream one file through a sibling `.part` and publish it on success.
+
+    The stream is closed before the same-directory atomic replace, and the
+    `.part` file is always removed on failure; callers keep their own overwrite
+    and validation policy (this helper never checks whether the target exists).
+    """
+
+    return cast(
+        AbstractAsyncContextManager[TextIO | BinaryIO],
+        _write_stream_atomic(destination, binary=binary),
+    )
+
+
+@asynccontextmanager
+async def _write_stream_atomic(
+    destination: Path, *, binary: bool
+) -> AsyncIterator[TextIO | BinaryIO]:
+    target = destination.expanduser().resolve()
+    temporary = target.with_name(f".{target.name}.part")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    stream: TextIO | BinaryIO | None = None
+    try:
+        stream = (
+            temporary.open("wb")
+            if binary
+            else temporary.open("w", encoding="utf-8", newline="\n")
+        )
+        yield stream
+        stream.close()
+        stream = None
+        replace_with_retry(temporary, target)
+    finally:
+        if stream is not None:
+            stream.close()
+        temporary.unlink(missing_ok=True)
+
+
+__all__ = [
+    "is_link_or_junction",
+    "replace_with_retry",
+    "write_json_atomic",
+    "write_stream_atomic",
+]

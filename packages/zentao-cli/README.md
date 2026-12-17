@@ -31,7 +31,7 @@ zentao-cli --profile company system auth store
 zentao-cli --profile company --json system doctor
 ```
 
-配置文件只保存地址、账号等非敏感信息。密码只能进入操作系统凭据库或临时 `ZENTAO_PASSWORD` 环境变量，不得进入仓库、参数或输出。
+配置文件只保存地址、账号等非敏感信息。密码只能进入操作系统凭据库或临时 `ZENTAO_PASSWORD` 环境变量，不得进入仓库、参数或输出。TOML 读写使用 `tomllib`/`tomli-w`，保存时保留未知顶层键与未知 profile 键，避免覆盖其他工具或更新版本写入的字段。
 
 `credentials.source` 精确返回 `environment|keyring|missing|unavailable`。密码只进操作系统凭据库；Legacy 后端首次登录后把 Session 缓存在 `system profile path` 输出的 `config.toml` 同目录下的 `sessions/<指纹>.json`（POSIX 下 0600，Windows 依赖用户目录 ACL；每次写入前清理已过期项，删除该目录即可强制重新登录），不占用系统凭据库。后续进程先用只读 `my-profile` 验证并复用它，避免每条一次性命令都在 WebUI 形成新的登录记录。本地 Session 最长保留 8 小时，按服务器、账号和后端隔离，并由跨进程锁合并并发冷登录；缓存读写失败只降级为本次不缓存，不使命令失败。REST v1 暂不复用 Session。
 
@@ -299,12 +299,14 @@ composition -> typed services + operations registry
 - `application/`：类型化服务容器和 raw 读取投影，不再汇集业务方法。
 - `platform/operations/`：显式操作注册和共享执行、核验、恢复入口。
 - `domain/`：共享配置、身份、结果、错误和文件传输模型；业务模型归各资源模块。
-- `adapters/`：HTTP、认证与 Session、只读 raw/文件传输、配置、探测和原子文件。连接后端接口不再包含 Bug 或目录业务。
+- `adapters/`：HTTP、认证与 Session、只读 raw/文件传输、配置和探测。连接后端接口不再包含 Bug 或目录业务；本地文件的原子替换与流式 `.part` 提交统一在根级 `files.py`。
 - `workflows/daily/`：组合任务、工时公共服务生成日报，业务事实保存在禅道。
-- `rendering/`：Jinja2 证据文档。
+- `rendering/`：与资源无关的共享终端渲染原语（`render_table`）；Bug 证据文档归 `modules/bugs/`。
 - `composition.py`：唯一生产组装入口。
 
 根包只公开 `CommandResult`、`CommandError` 和版本；内部 adapter 不作为稳定 Python 兼容接口。
+
+共享机制暂不并入 `libs/db-cli-kit`：`files.py` 的 `write_json_atomic` 以同目录硬链接实现 no-overwrite，而流式写入按 `.part` 覆盖并在 Windows 占用时短退避重试；kit 的 `AtomicJsonStore` 是加进程锁的 JSON 对象读改写，两者的锁与错误语义不同。profile 是保留未知键的 TOML 文档，凭据键为 `name:account@base_url` 复合键并需要四态来源与 Session 文件缓存降级，也不匹配 `KeyringSecretStore` 的名单值键模型。本轮只统一 `JsonObject` 类型别名（`domain/json.py`）；如后续要求收敛到 kit，需单独立项处理锁、错误码与持久化契约。
 
 业务枚举由所属资源模块管理，执行状态与恢复协议由 `platform/operations/models.py` 统一管理；数值限制使用具名常量。任务和工时的计划、前置条件与预期结果在服务内部保持明确类型，通过共享 `OperationPipeline` 和 `MutationCoordinator` 执行。日报使用独立报告模型和 Decimal 工时；能力目录组合各模块的类型化声明并校验重复操作。Pydantic 负责输入及持久化边界校验，字典序列化集中在协议边界。
 
