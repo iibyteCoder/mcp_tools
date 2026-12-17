@@ -2,14 +2,16 @@
 
 from __future__ import annotations
 
-from typing import Any
-
+from zentao_cli.domain.json import JsonObject
 from zentao_cli.modules.bugs.models import BugDetail
 
 
-def project_bug_view(detail: BugDetail, view: str) -> dict[str, Any]:
+def project_bug_view(detail: BugDetail, view: str) -> JsonObject:
     if view == "raw":
-        return {"vendor": detail.raw}
+        # `raw` is the vendor payload boundary and is intentionally not modeled.
+        # Copying the mapping into a plain object keeps the boundary truthful
+        # (`JsonObject`) without pretending the vendor shape is a schema.
+        return {"vendor": dict(detail.raw)}
     if view == "metadata":
         return detail.metadata().model_dump(mode="json")
     if view == "description":

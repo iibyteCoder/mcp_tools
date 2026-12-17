@@ -5,10 +5,11 @@ from __future__ import annotations
 import json
 from collections.abc import Mapping, Sequence
 from pathlib import Path
-from typing import Any
+from typing import cast
 from urllib.parse import urlencode
 
 import httpx
+from pydantic import JsonValue
 
 from zentao_cli.adapters.files import replace_with_retry
 from zentao_cli.domain import ApiError, AuthenticationError, DownloadResult, SessionExpiredError
@@ -84,16 +85,19 @@ def _raise_authentication_failure(
     raise SessionExpiredError("禅道身份已过期，请先运行 auth check；必要时重新执行 auth store")
 
 
-def decode_json(response: httpx.Response, *, authenticating: bool = False) -> Any:
+def decode_json(response: httpx.Response, *, authenticating: bool = False) -> JsonValue:
     _raise_authentication_failure(response, authenticating=authenticating)
+    # The decoded value is a JSON value by construction; the annotation keeps the
+    # untyped `json.loads` result from leaking into every caller.
+    payload: JsonValue
     try:
-        payload = json.loads(response.content)
+        payload = cast(JsonValue, json.loads(response.content))
     except UnicodeDecodeError as utf8_error:
         payload = None
         encodings = (response.encoding, "gb18030")
         for encoding in dict.fromkeys(item for item in encodings if item):
             try:
-                payload = json.loads(response.content.decode(encoding))
+                payload = cast(JsonValue, json.loads(response.content.decode(encoding)))
             except (json.JSONDecodeError, UnicodeDecodeError, LookupError):
                 continue
             break

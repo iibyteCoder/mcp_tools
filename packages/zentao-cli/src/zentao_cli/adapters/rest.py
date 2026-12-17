@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Any
+
+from pydantic import JsonValue
 
 from zentao_cli.adapters.http import HttpBackend, decode_json, raise_http
 from zentao_cli.domain import (
@@ -33,7 +34,9 @@ class RestV1Backend(HttpBackend):
             raise AuthenticationError(str(message or "禅道 REST 接口没有返回 Token"))
         self.http.headers["Token"] = str(token)
 
-    async def get_object(self, path: str, params: Mapping[str, Any] | None = None) -> JsonObject:
+    async def get_object(
+        self, path: str, params: Mapping[str, str | int | float | bool] | None = None
+    ) -> JsonObject:
         response = await self.http.get(path, params=params)
         raise_http(response)
         payload = decode_json(response)
@@ -49,7 +52,7 @@ class RestV1Backend(HttpBackend):
     ) -> DownloadResult:
         return await self.stream_file(f"file-read-{file_id}.{extension}", destination)
 
-    async def raw_get(self, path: str, params: Mapping[str, str]) -> Any:
+    async def raw_get(self, path: str, params: Mapping[str, str]) -> JsonValue:
         response = await self.http.get(path.lstrip("/"), params=params)
         raise_http(response)
         return decode_json(response)

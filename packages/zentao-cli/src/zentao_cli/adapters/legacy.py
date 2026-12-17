@@ -5,7 +5,9 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Any
+
+import httpx
+from pydantic import JsonValue
 
 from zentao_cli.adapters.http import (
     CONTENT_TYPE_HEADER,
@@ -30,7 +32,7 @@ class LegacySessionBackend(HttpBackend):
     name = BackendState.LEGACY
     capabilities = LEGACY_CAPABILITIES
 
-    def __init__(self, http: Any) -> None:
+    def __init__(self, http: httpx.AsyncClient) -> None:
         super().__init__(http)
         self.session_id: str | None = None
         self.session_name = "zentaosid"
@@ -85,7 +87,7 @@ class LegacySessionBackend(HttpBackend):
             raise ApiError("文件扩展名必须包含字母或数字")
         return await self.stream_file(f"file-read-{file_id}.{safe_extension}", destination)
 
-    async def raw_get(self, path: str, params: Mapping[str, str]) -> Any:
+    async def raw_get(self, path: str, params: Mapping[str, str]) -> JsonValue:
         response = await self.http.get(path.lstrip("/"), params=self.session_params(params))
         raise_http(response)
         payload = decode_json(response)

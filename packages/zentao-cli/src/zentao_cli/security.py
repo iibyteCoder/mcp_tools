@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping
-from typing import Any
 
 from pydantic import BaseModel
 
@@ -64,8 +63,14 @@ def sanitize_text(value: str) -> str:
     return _ASSIGNMENT_SECRET.sub(r"\1<redacted>", value)
 
 
-def sanitize_external(value: Any) -> Any:
-    """Return a recursively sanitized copy suitable for any external sink."""
+def sanitize_external(value: object) -> object:
+    """Return a recursively sanitized copy suitable for any external sink.
+
+    The input is deliberately `object`: this is the one egress gate every
+    external representation passes through, including vendor payloads that are
+    intentionally left unmodeled, so a narrower parameter type would force
+    callers to fake a type instead of redacting it.
+    """
 
     if isinstance(value, BaseModel):
         value = value.model_dump(mode="json", by_alias=True, exclude_none=True)

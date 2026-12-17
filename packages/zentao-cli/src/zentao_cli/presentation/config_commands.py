@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import Any
-
 import click
 
 from zentao_cli.adapters.config import (
@@ -13,6 +11,7 @@ from zentao_cli.adapters.config import (
     save_profile,
 )
 from zentao_cli.domain import BackendName, Profile
+from zentao_cli.domain.json import JsonObject
 from zentao_cli.domain.limits import DEFAULT_TIMEOUT, TIMEOUT_MIN
 
 from .context import AppContext
@@ -79,7 +78,7 @@ def register_config(root: click.Group) -> None:
     ) -> None:
         """Create or replace a profile."""
 
-        def operation() -> dict[str, Any]:
+        def operation() -> JsonObject:
             profile = Profile(
                 name=name,
                 base_url=base_url,
@@ -97,7 +96,7 @@ def register_config(root: click.Group) -> None:
 __all__ = ["register_config"]
 
 
-def render_profiles(data: Any) -> None:
+def render_profiles(data: object) -> None:
     profiles = data.get("profiles", []) if isinstance(data, dict) else []
     if not profiles:
         click.echo("No profiles configured.")

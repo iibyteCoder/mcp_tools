@@ -1,7 +1,12 @@
-"""Resource-owned human-readable output."""
+"""Resource-owned human-readable output.
+
+Every renderer takes `object` and validates its own shape: the renderer registry
+is `Callable[[object], None]`, and the payload reaches it after sanitization, so
+a renderer must never assume a caller-side type it did not check itself.
+"""
 
 import json
-from typing import Any
+from collections.abc import Mapping
 
 import click
 from rich.console import Console
@@ -10,7 +15,7 @@ from rich.table import Table
 _console = Console()
 
 
-def render_list(data: Any) -> None:
+def render_list(data: object) -> None:
     rows = data.get("bugs", []) if isinstance(data, dict) else []
     table = Table(title="Bugs")
     columns = ("id", "title", "status", "severity", "priority", "assigned_to")
@@ -22,7 +27,7 @@ def render_list(data: Any) -> None:
     click.echo(f"Returned: {len(rows)}")
 
 
-def render_view(data: Any) -> None:
+def render_view(data: object) -> None:
     rows = data if isinstance(data, list) else [data]
     for row in rows:
         if not isinstance(row, dict):
@@ -57,7 +62,7 @@ def render_view(data: Any) -> None:
             click.echo("Vendor payload available (use --json for exact source facts).")
 
 
-def render_export(data: Any) -> None:
+def render_export(data: object) -> None:
     if not isinstance(data, dict):
         click.echo(str(data))
         return
@@ -68,7 +73,7 @@ def render_export(data: Any) -> None:
         click.echo(f"Failed: {len(failures)}")
 
 
-def render_resolution(data: Any) -> None:
+def render_resolution(data: object) -> None:
     if not isinstance(data, dict):
         click.echo(str(data))
         return
@@ -93,7 +98,7 @@ def render_resolution(data: Any) -> None:
         click.echo(f"Verified: {data['verified']}")
 
 
-def render_options(data: Any) -> None:
+def render_options(data: object) -> None:
     """Show the server-provided creation form without hiding any option set."""
 
     if not isinstance(data, dict):
@@ -131,7 +136,7 @@ def render_options(data: Any) -> None:
         click.echo(f"Truncated: {', '.join(str(item) for item in truncated)}")
 
 
-def render_create(data: Any) -> None:
+def render_create(data: object) -> None:
     """Show a frozen create plan or its verified three-state result."""
 
     if not isinstance(data, dict):
@@ -166,7 +171,7 @@ def render_create(data: Any) -> None:
     click.echo(str(data))
 
 
-def _show_create_plan(plan: dict[str, Any]) -> None:
+def _show_create_plan(plan: Mapping[str, object]) -> None:
     """Render one frozen create document; the journal keeps the exact source."""
 
     payload = plan.get("payload")

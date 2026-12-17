@@ -5,13 +5,15 @@ from __future__ import annotations
 import asyncio
 import json
 from pathlib import Path
-from typing import Any
+from typing import TextIO
 
 import click
 
 from zentao_cli.adapters.files import replace_with_retry
+from zentao_cli.application import ZentaoApplication
 from zentao_cli.composition import ApplicationRuntime
 from zentao_cli.domain import CommandResult
+from zentao_cli.domain.json import JsonObject
 from zentao_cli.domain.limits import DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE
 from zentao_cli.modules.bugs.models import BugQuery, BugScope, BugStatus
 from zentao_cli.security import sanitize_external
@@ -86,9 +88,9 @@ def register_bugs(root: click.Group) -> click.Group:
         if output_format == "json":
             context.json_mode = True
 
-        async def operation(application: Any) -> dict[str, Any]:
-            items = await application.bugs.list(query)
-            return {"bugs": items, "returned": len(items)}
+        async def operation(application: ZentaoApplication) -> JsonObject:
+            result = await application.bugs.list(query)
+            return result.model_dump(mode="json")
 
         execute(context, "qa.bug.list", operation)
 
@@ -118,17 +120,20 @@ def register_bugs(root: click.Group) -> click.Group:
         details: bool,
         overwrite: bool,
     ) -> None:
-        execute(
-            context,
-            "qa.bug.export",
-            lambda application: application.bugs.export(
+        async def operation(application: ZentaoApplication) -> JsonObject:
+            result = await application.bugs.export(
                 bug_ids,
                 output,
                 attachments=attachments == "all",
                 overwrite=overwrite,
                 details=details,
-            ),
-        )
+            )
+            # `details` is absent (not null) unless requested: the CLI shape has
+            # always omitted the key, so the optional field is dropped here
+            # instead of at the renderer.
+            return result.model_dump(mode="json", exclude_none=True)
+
+        execute(context, "qa.bug.export", operation)
 
     return bugs_group
 
@@ -233,10 +238,10 @@ def _stream_bugs(context: AppContext, query: BugQuery, output: Path | None) -> N
 
 def _stream_record(
     record_type: str,
-    data: Any,
+    data: object,
     profile: str,
     backend: str | None,
-) -> dict[str, Any]:
+) -> dict[str, object]:
     return {
         "schema": "zentao-cli.stream/v2",
         "type": record_type,
@@ -248,7 +253,7 @@ def _stream_record(
     }
 
 
-def _write_record(record: dict[str, Any], stream: Any) -> None:
+def _write_record(record: dict[str, object], stream: TextIO | None) -> None:
     line = json.dumps(record, ensure_ascii=False)
     if stream:
         stream.write(line + "\n")

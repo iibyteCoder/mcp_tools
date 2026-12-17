@@ -5,17 +5,19 @@ from __future__ import annotations
 import json
 import sys
 from collections.abc import Callable
-from typing import Any
 
 import click
 
 from zentao_cli.domain import CommandResult
 from zentao_cli.security import sanitize_external, sanitize_text
 
-_renderers: dict[str, Callable[[Any], None]] = {}
+# Renderers validate their own payload, so the registry only promises "some
+# externally visible value". `object` keeps a renderer from silently demanding a
+# shape that the sanitizing boundary never promised.
+_renderers: dict[str, Callable[[object], None]] = {}
 
 
-def register_renderer(command: str, renderer: Callable[[Any], None]) -> None:
+def register_renderer(command: str, renderer: Callable[[object], None]) -> None:
     """Register a resource renderer at composition time."""
     if command in _renderers:
         raise ValueError(f"Renderer already registered: {command}")
@@ -47,7 +49,7 @@ def emit_result(result: CommandResult, *, json_mode: bool) -> None:
     _emit_human(result.command, sanitize_external(result.data))
 
 
-def _emit_human(command: str, data: Any) -> None:
+def _emit_human(command: str, data: object) -> None:
     renderer = _renderers.get(command)
     if renderer is not None:
         renderer(data)

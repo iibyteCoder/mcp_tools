@@ -8,7 +8,6 @@ import stat
 import tempfile
 import time
 from pathlib import Path
-from typing import Any
 
 from zentao_cli.domain import ConfigurationError
 from zentao_cli.security import sanitize_external
@@ -39,8 +38,12 @@ def replace_with_retry(source: Path, destination: Path) -> None:
             time.sleep(retry_delay)
 
 
-def write_json_atomic(destination: Path, value: Any, *, overwrite: bool = False) -> int:
-    """Write one UTF-8 JSON document atomically and return its byte size."""
+def write_json_atomic(destination: Path, value: object, *, overwrite: bool = False) -> int:
+    """Write one UTF-8 JSON document atomically and return its byte size.
+
+    `object` is the honest input: the only operation is a sanitize-then-dump, so
+    callers may pass models, dicts or any other JSON-shaped value.
+    """
 
     target = destination.expanduser().resolve()
     if target.exists() and not overwrite:

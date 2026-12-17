@@ -4,9 +4,10 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Protocol
 
 import httpx
+from pydantic import JsonValue
 
 from zentao_cli.domain import BackendCapabilities, BackendState, DownloadResult
 from zentao_cli.domain.json import JsonObject
@@ -24,7 +25,8 @@ class FileReadPort(Protocol):
 
 
 class RawReadPort(Protocol):
-    async def raw_get(self, path: str, params: Mapping[str, str]) -> Any: ...
+    # Vendor payload: the value is decoded JSON and is deliberately unmodeled.
+    async def raw_get(self, path: str, params: Mapping[str, str]) -> JsonValue: ...
 
 
 class BackendPort(IdentityPort, FileReadPort, RawReadPort, Protocol):
@@ -39,6 +41,7 @@ class LegacySessionPort(Protocol):
 
 
 class RestSessionPort(Protocol):
+    # Query parameters, not a payload: scalars only, matching what httpx accepts.
     async def get_object(
-        self, path: str, params: Mapping[str, Any] | None = None
+        self, path: str, params: Mapping[str, str | int | float | bool] | None = None
     ) -> JsonObject: ...

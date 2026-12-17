@@ -58,22 +58,45 @@ packages = ["zentao_cli"]
 mypy_path = "src"
 
 [[tool.mypy.overrides]]
-module = [
-  "zentao_cli.application.*",
-  "zentao_cli.domain.json",
-  "zentao_cli.platform.operations.*",
-  "zentao_cli.platform.services",
-  "zentao_cli.modules.tasks.*",
-  "zentao_cli.modules.efforts.*",
-  "zentao_cli.modules.catalog.*",
-  "zentao_cli.workflows.daily.*",
-  "zentao_cli.presentation.work_commands",
-  "zentao_cli.presentation.access_commands",
-  "zentao_cli.presentation.mutation_commands",
-  "zentao_cli.presentation.resolution_commands",
-]
+# One rule set for the whole package: an explicit `Any` is a deliberate
+# statement, not a default. The previous opt-in list is subsumed here.
+module = ["zentao_cli.*"]
 disallow_any_explicit = true
 disallow_any_unimported = true
+
+[[tool.mypy.overrides]]
+# Explicit `Any` retained on purpose, one reason per module. Every entry below is
+# an external representation whose shape is *not* ours to model, or a signature
+# imposed by a third-party base class. Converting these to `object` would only
+# move the untyped boundary one call frame down while forcing casts at the
+# call sites that receive them.
+module = [
+  # tomllib returns an untyped TOML document; the keys are user-provided.
+  "zentao_cli.adapters.config",
+  # Vendor credential/session payload.
+  "zentao_cli.adapters.authentication",
+  # `details` carries free-form structured context into the error envelope.
+  "zentao_cli.domain.errors",
+  # pydantic `model_dump()` override: the signature must mirror upstream's Any.
+  "zentao_cli.domain.results",
+  # Vendor create-form HTML/JSON and create responses.
+  "zentao_cli.modules.bugs.adapters.creation",
+  # Vendor bug payload -> domain models; this is the boundary adapter itself.
+  "zentao_cli.modules.bugs.adapters.detail",
+  # Vendor read/write payload plumbing behind the bug gateway.
+  "zentao_cli.modules.bugs.adapters.gateway",
+  # Reads create responses to recover the created bug id.
+  "zentao_cli.modules.bugs.creation_policy",
+  # `raw`/`fields` are the vendor payload boundary and stay unmodeled by design.
+  "zentao_cli.modules.bugs.models",
+  # Port signatures hand back vendor payload objects.
+  "zentao_cli.modules.bugs.ports",
+  # click's RootGroup.main() override signature.
+  "zentao_cli.presentation.cli",
+  # prompt_toolkit ReplSkin input override signature.
+  "zentao_cli.utils.repl_skin",
+]
+disallow_any_explicit = false
 
 [tool.pydantic-mypy]
 init_typed = true
