@@ -20,7 +20,7 @@ import httpx
 import pytest
 
 from zentao_cli.adapters.legacy import LegacySessionBackend
-from zentao_cli.bootstrap.capabilities import capability_catalog
+from zentao_cli.application.capabilities import capability_catalog
 from zentao_cli.bootstrap.work import create_work_services
 from zentao_cli.domain import CommandError
 from zentao_cli.modules.tasks.enums import (

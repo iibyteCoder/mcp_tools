@@ -4,12 +4,7 @@ from __future__ import annotations
 
 import click
 
-from zentao_cli.adapters.config import (
-    config_path,
-    list_profiles,
-    resolve_credential,
-    save_profile,
-)
+from zentao_cli.composition import profile_service
 from zentao_cli.domain import BackendName, Profile
 from zentao_cli.domain.json import JsonObject
 from zentao_cli.domain.limits import DEFAULT_TIMEOUT, TIMEOUT_MIN
@@ -27,31 +22,24 @@ def register_config(root: click.Group) -> None:
     @click.pass_obj
     def config_list(context: AppContext) -> None:
         """List configured profile names."""
-        execute_local(context, "system.profile.list", lambda: {"profiles": list_profiles()})
+        execute_local(
+            context, "system.profile.list", lambda: {"profiles": profile_service().list()}
+        )
 
     @config_group.command("show")
     @click.pass_obj
     def config_show(context: AppContext) -> None:
         """Show the effective profile without secrets."""
-        credential = resolve_credential(context.profile, required=False)
-        data = {
-            "profile": context.profile.name,
-            "base_url": context.profile.base_url,
-            "account": context.profile.account,
-            "backend": context.profile.backend,
-            "timeout": context.profile.timeout,
-            "verify_tls": context.profile.verify_tls,
-            "config_path": str(config_path()),
-            "credential_source": credential.source.value,
-            "credential_available": credential.available,
-        }
-        execute_local(context, "system.profile.show", lambda: data)
+        shown = profile_service().show(context.profile)
+        execute_local(context, "system.profile.show", lambda: shown)
 
     @config_group.command("path")
     @click.pass_obj
     def config_path_command(context: AppContext) -> None:
         """Show the configuration file path."""
-        execute_local(context, "system.profile.path", lambda: {"config_path": str(config_path())})
+        execute_local(
+            context, "system.profile.path", lambda: {"config_path": profile_service().path()}
+        )
 
     @config_group.command("set")
     @click.option("--name", default="default", show_default=True)
@@ -87,8 +75,7 @@ def register_config(root: click.Group) -> None:
                 timeout=timeout,
                 verify_tls=verify_tls,
             )
-            path = save_profile(profile, make_default=make_default)
-            return {"saved": str(path), "profile": name}
+            return profile_service().save(profile, make_default=make_default)
 
         execute_local(context, "system.profile.set", operation)
 

@@ -7,20 +7,10 @@ import sys
 
 import click
 
-from zentao_cli.adapters.authentication import (
-    clear_authentication,
-    store_authentication,
-)
-from zentao_cli.adapters.probe import probe
-from zentao_cli.application.diagnostics import (
-    AuthenticationCheck,
-    AuthenticationReport,
-    ServerReport,
-    StoredCredential,
-)
+from zentao_cli.application.access import authentication_report
+from zentao_cli.application.diagnostics import AuthenticationReport, ServerReport, StoredCredential
 from zentao_cli.application.facade import ZentaoApplication
-from zentao_cli.composition import diagnose
-from zentao_cli.domain.capabilities import capabilities_for_backend
+from zentao_cli.composition import access_service
 from zentao_cli.domain.json import JsonObject
 
 from .context import AppContext
@@ -34,7 +24,9 @@ def register_access(root: click.Group, org: click.Group) -> None:
         """Check configuration, credentials, server, identity, and capabilities."""
 
         async def operation() -> JsonObject:
-            report = await diagnose(context.profile, concurrency=context.concurrency)
+            report = await access_service().diagnose(
+                context.profile, concurrency=context.concurrency
+            )
             return report.serialized()
 
         execute_async(context, "system.doctor", operation)
@@ -61,14 +53,7 @@ def register_access(root: click.Group, org: click.Group) -> None:
     @click.pass_obj
     def auth_check(context: AppContext) -> None:
         async def operation(application: ZentaoApplication) -> AuthenticationReport:
-            return AuthenticationReport(
-                authenticated=True,
-                authentication=AuthenticationCheck.model_validate(
-                    application.authentication.model_dump()
-                ),
-                backend=application.backend_name,
-                account=context.profile.account,
-            )
+            return authentication_report(application, account=context.profile.account)
 
         execute(context, "system.auth.check", operation)
 
@@ -78,7 +63,7 @@ def register_access(root: click.Group, org: click.Group) -> None:
         execute_local(
             context,
             "system.auth.clear",
-            lambda: clear_authentication(context.profile),
+            lambda: access_service().clear_credentials(context.profile),
         )
 
     @root.group("server")
@@ -89,15 +74,7 @@ def register_access(root: click.Group, org: click.Group) -> None:
     @click.pass_obj
     def server_probe(context: AppContext) -> None:
         async def operation() -> ServerReport:
-            result = await probe(context.profile)
-            return ServerReport(
-                base_url=result.base_url,
-                backend=result.backend,
-                reachable=result.reachable,
-                version=result.version,
-                detail=result.detail,
-                capabilities=capabilities_for_backend(result.backend),
-            )
+            return await access_service().probe(context.profile)
 
         execute_async(context, "system.server.probe", operation)
 
@@ -120,8 +97,7 @@ def _read_password(password_stdin: bool) -> str:
 
 
 def _store(context: AppContext, password: str) -> StoredCredential:
-    store_authentication(context.profile, password)
-    return StoredCredential(stored=True, profile=context.profile.name)
+    return access_service().store_credential(context.profile, password)
 
 
 __all__ = ["register_access"]

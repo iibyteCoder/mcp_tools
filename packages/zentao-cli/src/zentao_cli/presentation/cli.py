@@ -11,8 +11,8 @@ import click
 from db_cli_kit.stdio import enforce_utf8_stdio
 
 from zentao_cli import __version__
-from zentao_cli.adapters.config import load_profile
-from zentao_cli.domain import BackendName, CommandError, CommandResult, Profile, normalize_base_url
+from zentao_cli.composition import profile_service
+from zentao_cli.domain import BackendName, CommandError, CommandResult, Profile
 from zentao_cli.domain.errors import ErrorCode
 from zentao_cli.domain.limits import DEFAULT_CONCURRENCY, MAX_CONCURRENCY, TIMEOUT_MIN
 from zentao_cli.modules.bugs import rendering as bug_rendering
@@ -130,14 +130,13 @@ def _effective_profile(
     timeout: float | None,
     verify_tls: bool | None,
 ) -> Profile:
-    profile = load_profile(profile_name)
-    return Profile(
-        name=profile.name,
-        base_url=normalize_base_url(base_url) if base_url else profile.base_url,
-        account=account or profile.account,
-        backend=BackendName(backend) if backend else profile.backend,
-        timeout=timeout if timeout is not None else profile.timeout,
-        verify_tls=verify_tls if verify_tls is not None else profile.verify_tls,
+    return profile_service().effective(
+        name=profile_name,
+        base_url=base_url,
+        account=account,
+        backend=backend,
+        timeout=timeout,
+        verify_tls=verify_tls,
     )
 
 

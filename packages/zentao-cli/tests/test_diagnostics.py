@@ -7,7 +7,7 @@ import pytest
 
 from zentao_cli.adapters.authentication import NullSessionVault
 from zentao_cli.adapters.config import CredentialSource, ResolvedCredential
-from zentao_cli.composition import diagnose
+from zentao_cli.composition import access_service
 from zentao_cli.domain import Profile
 
 
@@ -74,7 +74,7 @@ async def test_authenticated_doctor_uses_one_session_and_whitelisted_identity() 
             )
         return httpx.Response(200, text='<script src="all.js?v=12.4.2"></script>')
 
-    report = await diagnose(
+    report = await access_service().diagnose(
         Profile(
             name="test",
             base_url="http://zentao.test/zentao",

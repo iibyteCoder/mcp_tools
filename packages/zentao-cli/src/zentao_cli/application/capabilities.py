@@ -1,4 +1,6 @@
-"""The composition root combines typed module declarations without connecting."""
+"""The implemented-operation catalog assembled from typed module declarations."""
+
+from __future__ import annotations
 
 from zentao_cli.domain.capabilities import OperationCapability
 from zentao_cli.modules.bugs.capabilities import CAPABILITIES as BUG_CAPABILITIES
@@ -20,3 +22,6 @@ def capability_catalog() -> list[OperationCapability]:
     if len(names) != len(set(names)):
         raise ValueError("Duplicate operation capability declaration")
     return sorted(declarations, key=lambda item: item.operation)
+
+
+__all__ = ["capability_catalog"]

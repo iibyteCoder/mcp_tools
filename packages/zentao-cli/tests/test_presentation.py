@@ -3,12 +3,27 @@ from __future__ import annotations
 import io
 import json
 import sys
+from pathlib import Path
 
 import click
 import httpx
 from click.testing import CliRunner
 
-from zentao_cli.domain import CommandError, CommandResult, SessionExpiredError
+from zentao_cli.adapters.config import CredentialSource, ResolvedCredential
+from zentao_cli.application.access import AccessService, authentication_report
+from zentao_cli.application.profiles import ProfileService
+from zentao_cli.domain import (
+    AuthenticationState,
+    BackendCapabilities,
+    BackendState,
+    CommandError,
+    CommandResult,
+    IdentitySummary,
+    ProbeResult,
+    Profile,
+    SessionExpiredError,
+)
+from zentao_cli.domain.access import AuthenticationMethod
 from zentao_cli.modules.bugs.models import BugSummary
 from zentao_cli.modules.catalog.builds import BuildReference
 from zentao_cli.platform.raw import RawResult
@@ -472,7 +487,7 @@ def test_nested_discovery_does_not_read_profiles_or_credentials(monkeypatch) -> 
     def forbidden(*args, **kwargs):
         raise AssertionError("discovery attempted to load configuration")
 
-    monkeypatch.setattr(module, "load_profile", forbidden)
+    monkeypatch.setattr(module, "profile_service", forbidden)
     runner = CliRunner()
     for command in (
         ["qa", "bug"],
@@ -565,3 +580,179 @@ def test_registered_resource_renderers_show_exact_hours_and_redact_external_secr
     assert "Hours: 0.30" in result.output
     assert "explicit-scope" in result.output
     assert "hidden-value" not in result.output
+
+
+def test_profile_service_runs_over_the_injected_repository_port() -> None:
+    calls: list[str] = []
+
+    class Repository:
+        def config_path(self) -> Path:
+            calls.append("config_path")
+            return Path("fake-config.toml")
+
+        def load_profile(self, name: str | None = None) -> Profile:
+            calls.append(f"load:{name}")
+            return Profile(
+                name=name or "saved",
+                base_url="http://saved.test/zentao",
+                account="saved",
+                backend="legacy",
+                timeout=30,
+            )
+
+        def list_profiles(self) -> list[str]:
+            calls.append("list")
+            return ["saved"]
+
+        def save_profile(self, profile: Profile, *, make_default: bool = False) -> Path:
+            calls.append(f"save:{profile.name}:{make_default}")
+            return Path("fake-config.toml")
+
+        def resolve_credential(self, profile: Profile, *, required: bool = True):
+            calls.append(f"credential:{profile.name}:{required}")
+            return ResolvedCredential(None, CredentialSource.MISSING)
+
+    service = ProfileService(Repository())
+    effective = service.effective(
+        name=None,
+        base_url="http://override.test/zentao",
+        account=None,
+        backend="rest-v1",
+        timeout=None,
+        verify_tls=False,
+    )
+    listed = service.list()
+    path = service.path()
+    shown = service.show(effective)
+    saved = service.save(effective, make_default=True)
+
+    assert effective.name == "saved"
+    assert effective.base_url == "http://override.test/zentao"
+    assert effective.account == "saved"
+    assert effective.backend == "rest-v1"
+    assert effective.verify_tls is False
+    assert listed == ["saved"]
+    assert path == "fake-config.toml"
+    assert shown["config_path"] == "fake-config.toml"
+    assert shown["credential_source"] == "missing"
+    assert shown["credential_available"] is False
+    assert saved == {"saved": "fake-config.toml", "profile": "saved"}
+    assert calls == [
+        "load:None",
+        "list",
+        "config_path",
+        "credential:saved:False",
+        "config_path",
+        "save:saved:True",
+    ]
+
+
+async def test_access_service_wires_credential_probe_and_runtime_ports() -> None:
+    events: list[str] = []
+
+    class Credentials:
+        def store(self, profile: Profile, password: str) -> None:
+            del password
+            events.append(f"store:{profile.name}")
+
+        def clear(self, profile: Profile) -> dict[str, bool]:
+            events.append(f"clear:{profile.name}")
+            return {"credential_removed": True, "session_removed": False}
+
+    async def fake_probe(profile: Profile, *, transport=None) -> ProbeResult:
+        del transport
+        events.append(f"probe:{profile.name}")
+        return ProbeResult(
+            base_url=profile.base_url,
+            backend=BackendState.LEGACY,
+            reachable=True,
+            version="12.4.2",
+        )
+
+    class Runtime:
+        backend_name = "legacy"
+        capabilities = BackendCapabilities(identity=True)
+        authentication = AuthenticationState(
+            method=AuthenticationMethod.PASSWORD_LOGIN,
+            session_reused=False,
+            session_age_seconds=0,
+        )
+
+        def __init__(
+            self,
+            profile: Profile,
+            *,
+            concurrency: int = 1,
+            transport=None,
+            credential=None,
+            session_vault=None,
+        ) -> None:
+            del transport, credential, session_vault
+            events.append(f"runtime:{profile.name}:{concurrency}")
+
+        async def __aenter__(self) -> Runtime:
+            return self
+
+        async def __aexit__(self, *args: object) -> None:
+            del args
+
+        async def identity(self) -> IdentitySummary:
+            return IdentitySummary(id=7, account="tester", display_name="Test")
+
+        async def server_info(self) -> ProbeResult:
+            return ProbeResult(
+                base_url="http://zentao.test/zentao",
+                backend=BackendState.LEGACY,
+                reachable=True,
+                version="12.4.2",
+            )
+
+    class Credential:
+        secret = "dummy"
+        source = CredentialSource.ENVIRONMENT
+        available = True
+
+    def resolve(profile: Profile, *, required: bool = True) -> Credential:
+        events.append(f"resolve:{profile.name}:{required}")
+        return Credential()
+
+    service = AccessService(
+        credentials=Credentials(),
+        probe=fake_probe,
+        runtime_factory=Runtime,
+        resolve_credential=resolve,
+    )
+    profile = Profile(
+        name="demo",
+        base_url="http://zentao.test/zentao",
+        account="tester",
+        backend="legacy",
+    )
+
+    probed = await service.probe(profile)
+    report = await service.diagnose(profile, concurrency=3)
+    stored = service.store_credential(profile, "dummy-password")
+    cleared = service.clear_credentials(profile)
+    checked = authentication_report(Runtime(profile), account="tester")
+
+    assert probed.reachable is True
+    assert probed.capabilities.identity is True
+    assert report.authenticated is True
+    assert report.backend == "legacy"
+    assert report.identity is not None and report.identity.account == "tester"
+    assert report.authentication is not None
+    assert report.authentication.method == "password-login"
+    assert report.credentials.available is True
+    assert stored.stored is True
+    assert cleared == {"credential_removed": True, "session_removed": False}
+    assert checked.authenticated is True
+    assert checked.backend == "legacy"
+    assert checked.account == "tester"
+    assert events == [
+        "probe:demo",
+        "resolve:demo:False",
+        "runtime:demo:3",
+        "store:demo",
+        "clear:demo",
+        "runtime:demo:1",
+    ]

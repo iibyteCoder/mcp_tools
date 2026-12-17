@@ -92,7 +92,7 @@ def register_mutations(system: click.Group, bugs: click.Group, ops: click.Group)
     @capabilities.command("list")
     @click.pass_obj
     def list_capabilities(context: AppContext) -> None:
-        from zentao_cli.bootstrap.capabilities import capability_catalog
+        from zentao_cli.application.capabilities import capability_catalog
 
         execute_local(
             context,
@@ -104,7 +104,7 @@ def register_mutations(system: click.Group, bugs: click.Group, ops: click.Group)
     @click.argument("operation")
     @click.pass_obj
     def show_capability(context: AppContext, operation: str) -> None:
-        from zentao_cli.bootstrap.capabilities import capability_catalog
+        from zentao_cli.application.capabilities import capability_catalog
 
         def run() -> OperationResult:
             for item in capability_catalog():

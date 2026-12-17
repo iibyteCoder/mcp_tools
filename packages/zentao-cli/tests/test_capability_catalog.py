@@ -1,7 +1,7 @@
 import pytest
 from pydantic import ValidationError
 
-from zentao_cli.bootstrap.capabilities import capability_catalog
+from zentao_cli.application.capabilities import capability_catalog
 from zentao_cli.domain.access import BackendName
 from zentao_cli.domain.capabilities import (
     OperationCapability,

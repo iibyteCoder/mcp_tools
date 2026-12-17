@@ -20,7 +20,7 @@ import pytest
 from zentao_cli.adapters.authentication import KeyringSessionVault, StoredSession
 from zentao_cli.adapters.config import CredentialSource, ResolvedCredential
 from zentao_cli.adapters.gateway import ZentaoGateway
-from zentao_cli.composition import diagnose
+from zentao_cli.composition import access_service
 from zentao_cli.domain import Profile, SessionExpiredError
 from zentao_cli.modules.bugs.adapters import BugGateway
 from zentao_cli.modules.bugs.models import BugQuery
@@ -317,7 +317,7 @@ async def test_doctor_reuses_valid_session_without_available_password() -> None:
             )
         return httpx.Response(200, text='<script src="all.js?v=12.4.2"></script>')
 
-    report = await diagnose(
+    report = await access_service().diagnose(
         Profile(
             name="test",
             base_url="http://zentao.test/zentao",
@@ -388,7 +388,7 @@ async def test_doctor_rejects_invalid_cached_identity(stale_profile_data: str) -
             return httpx.Response(200, json={"status": "success"})
         return httpx.Response(200, text='<script src="all.js?v=12.4.2"></script>')
 
-    report = await diagnose(
+    report = await access_service().diagnose(
         Profile(
             name="test",
             base_url="http://zentao.test/zentao",
