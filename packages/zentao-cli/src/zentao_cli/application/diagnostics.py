@@ -2,8 +2,13 @@
 
 from pydantic import Field
 
-from zentao_cli.adapters.config import CredentialSource
-from zentao_cli.domain.access import AuthenticationMethod, DomainModel, IdentitySummary, ProbeResult
+from zentao_cli.domain.access import (
+    AuthenticationMethod,
+    CredentialSource,
+    DomainModel,
+    IdentitySummary,
+    ProbeResult,
+)
 from zentao_cli.domain.capabilities import BackendCapabilities
 from zentao_cli.domain.json import JsonObject, parse_json_object
 

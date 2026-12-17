@@ -8,7 +8,6 @@ import httpx
 import pytest
 
 from zentao_cli.adapters.config import CredentialSource, resolve_credential
-from zentao_cli.adapters.files import write_json_atomic
 from zentao_cli.adapters.http import decode_json, decode_legacy_envelope, raise_http
 from zentao_cli.adapters.legacy import LegacySessionBackend
 from zentao_cli.adapters.rest import RestV1Backend
@@ -19,6 +18,7 @@ from zentao_cli.domain import (
     Profile,
     SessionExpiredError,
 )
+from zentao_cli.files import write_json_atomic
 from zentao_cli.modules.bugs.adapters.legacy import LegacyBugAdapter
 from zentao_cli.modules.bugs.adapters.rest import RestBugAdapter
 from zentao_cli.modules.catalog.adapters.legacy import LegacyCatalogAdapter

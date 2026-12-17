@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from zentao_cli.adapters.files import is_link_or_junction, write_json_atomic
 from zentao_cli.domain import ConfigurationError
+from zentao_cli.files import is_link_or_junction, write_json_atomic
 
 
 @dataclass(frozen=True)
@@ -42,7 +42,7 @@ def test_link_guard_accepts_ordinary_files_directories_and_missing_paths(tmp_pat
 
 
 def test_no_overwrite_preserves_file_created_during_serialization(tmp_path, monkeypatch):
-    from zentao_cli.adapters import files
+    from zentao_cli import files
 
     target = tmp_path / "daily.json"
     original_fsync = os.fsync

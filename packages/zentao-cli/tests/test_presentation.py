@@ -8,10 +8,10 @@ import click
 import httpx
 from click.testing import CliRunner
 
-from zentao_cli.application.raw import RawResult
 from zentao_cli.domain import CommandError, CommandResult, SessionExpiredError
 from zentao_cli.modules.bugs.models import BugSummary
 from zentao_cli.modules.catalog.builds import BuildReference
+from zentao_cli.platform.raw import RawResult
 from zentao_cli.presentation import cli
 from zentao_cli.presentation.errors import map_error
 from zentao_cli.presentation.output import emit_result

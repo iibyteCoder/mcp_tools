@@ -21,6 +21,7 @@ from zentao_cli.application.diagnostics import (
     DiagnosticTimings,
 )
 from zentao_cli.application.facade import ZentaoApplication
+from zentao_cli.application.services import FileService, RawService
 from zentao_cli.bootstrap.bugs import create_bug_services
 from zentao_cli.bootstrap.work import create_work_services
 from zentao_cli.domain import AuthenticationError, Profile
@@ -33,7 +34,6 @@ from zentao_cli.modules.catalog.service import CatalogService
 from zentao_cli.platform.digests import content_digest
 from zentao_cli.platform.operations import OperationRegistry, OperationService
 from zentao_cli.platform.operations.store import OperationStore
-from zentao_cli.platform.services import FileService, RawService
 
 
 class ApplicationRuntime:

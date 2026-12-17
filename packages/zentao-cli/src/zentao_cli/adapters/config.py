@@ -6,7 +6,6 @@ import os
 import tempfile
 import tomllib
 from dataclasses import dataclass, field
-from enum import StrEnum
 from pathlib import Path
 from typing import Any
 
@@ -14,18 +13,12 @@ import keyring
 from platformdirs import user_config_path
 
 from zentao_cli.domain import BackendName, ConfigurationError, Profile, normalize_base_url
+from zentao_cli.domain.access import CredentialSource
 from zentao_cli.domain.limits import DEFAULT_TIMEOUT
 
 CONFIG_ENV = "ZENTAO_CONFIG_DIR"
 PASSWORD_ENV = "ZENTAO_PASSWORD"
 KEYRING_SERVICE = "zentao-cli"
-
-
-class CredentialSource(StrEnum):
-    ENVIRONMENT = "environment"
-    KEYRING = "keyring"
-    MISSING = "missing"
-    UNAVAILABLE = "unavailable"
 
 
 @dataclass(frozen=True, slots=True)

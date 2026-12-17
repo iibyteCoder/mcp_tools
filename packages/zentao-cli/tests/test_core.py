@@ -23,6 +23,7 @@ from zentao_cli.adapters.gateway import ZentaoGateway as ZentaoClient
 from zentao_cli.adapters.http import decode_legacy_envelope
 from zentao_cli.adapters.probe import probe
 from zentao_cli.application.facade import ZentaoApplication
+from zentao_cli.application.services import RawService
 from zentao_cli.domain import ApiError, ConfigurationError, ExportError, Profile
 from zentao_cli.modules.bugs.adapters import BugGateway
 from zentao_cli.modules.bugs.adapters.content import file_references, html_to_markdown
@@ -33,7 +34,6 @@ from zentao_cli.modules.bugs.models import BugQuery, BugScope, BugStatus
 from zentao_cli.modules.bugs.service import BugQueryService
 from zentao_cli.modules.catalog.adapters import CatalogGateway
 from zentao_cli.modules.catalog.builds import BuildQuery
-from zentao_cli.platform.services import RawService
 from zentao_cli.presentation import cli
 
 

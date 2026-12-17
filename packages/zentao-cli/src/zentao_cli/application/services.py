@@ -5,14 +5,14 @@ from __future__ import annotations
 from collections.abc import Mapping
 from pathlib import Path
 
-from zentao_cli.adapters.gateway import ZentaoGateway
-from zentao_cli.application.raw import RawResult, RawView, shape_raw
+from zentao_cli.application.ports import ConnectionReadPort
 from zentao_cli.domain import ConfigurationError, DownloadResult
 from zentao_cli.domain.json import parse_json_value
+from zentao_cli.platform.raw import RawResult, RawView, shape_raw
 
 
 class FileService:
-    def __init__(self, connection: ZentaoGateway) -> None:
+    def __init__(self, connection: ConnectionReadPort) -> None:
         self.connection = connection
 
     async def download(self, file_id: int, extension: str, output: Path) -> DownloadResult:
@@ -22,7 +22,7 @@ class FileService:
 
 
 class RawService:
-    def __init__(self, connection: ZentaoGateway) -> None:
+    def __init__(self, connection: ConnectionReadPort) -> None:
         self.connection = connection
 
     async def get(

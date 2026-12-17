@@ -31,8 +31,8 @@ from filelock import FileLock
 from filelock import Timeout as FileLockTimeout
 
 from zentao_cli.adapters.config import config_dir
-from zentao_cli.adapters.files import replace_with_retry
 from zentao_cli.domain import ConfigurationError, Profile
+from zentao_cli.files import replace_with_retry
 
 SESSION_KEYRING_SERVICE = "zentao-cli/session"
 SESSIONS_DIRECTORY = "sessions"

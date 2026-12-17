@@ -9,9 +9,9 @@ from uuid import UUID
 from filelock import FileLock
 from pydantic import ValidationError
 
-from zentao_cli.adapters.files import write_json_atomic
 from zentao_cli.domain import CommandError
 from zentao_cli.domain.json import JsonObject
+from zentao_cli.files import write_json_atomic
 from zentao_cli.platform.digests import content_digest
 from zentao_cli.platform.operations.models import (
     JournalRecord,

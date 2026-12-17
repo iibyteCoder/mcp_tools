@@ -5,8 +5,8 @@ from __future__ import annotations
 import shutil
 from pathlib import Path
 
-from zentao_cli.adapters.files import is_link_or_junction
 from zentao_cli.domain import ExportError
+from zentao_cli.files import is_link_or_junction
 from zentao_cli.modules.bugs.enums import BugExportDocument
 from zentao_cli.modules.bugs.evidence_models import BugExportManifest
 

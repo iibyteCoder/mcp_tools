@@ -7,8 +7,8 @@ from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
-from zentao_cli.adapters.files import write_json_atomic
 from zentao_cli.domain import CommandError
+from zentao_cli.files import write_json_atomic
 from zentao_cli.modules.efforts.service import EffortService
 from zentao_cli.modules.tasks.limits import MAX_TASKS_PER_PROJECT
 from zentao_cli.modules.tasks.service import TaskService

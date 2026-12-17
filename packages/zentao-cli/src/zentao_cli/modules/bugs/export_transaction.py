@@ -6,8 +6,8 @@ import shutil
 from pathlib import Path
 from uuid import uuid4
 
-from zentao_cli.adapters.files import is_link_or_junction, replace_with_retry
 from zentao_cli.domain import ExportError
+from zentao_cli.files import is_link_or_junction, replace_with_retry
 from zentao_cli.modules.bugs.enums import BugExportArtifactSuffix
 from zentao_cli.modules.bugs.export_bundle import merge_export_bundle
 

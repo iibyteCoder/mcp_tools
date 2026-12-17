@@ -58,6 +58,15 @@ class AuthenticationState(DomainModel):
     session_age_seconds: int | None = None
 
 
+class CredentialSource(StrEnum):
+    """Where a password for one profile was resolved from."""
+
+    ENVIRONMENT = "environment"
+    KEYRING = "keyring"
+    MISSING = "missing"
+    UNAVAILABLE = "unavailable"
+
+
 class Profile(DomainModel):
     name: str = "default"
     base_url: str = ""
@@ -91,6 +100,7 @@ __all__ = [
     "AuthenticationState",
     "BackendName",
     "BackendState",
+    "CredentialSource",
     "DomainModel",
     "IdentitySummary",
     "ProbeResult",

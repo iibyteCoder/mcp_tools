@@ -2,8 +2,8 @@ from __future__ import annotations
 
 import pytest
 
-from zentao_cli.application.raw import shape_raw
 from zentao_cli.domain import CommandError
+from zentao_cli.platform.raw import shape_raw
 
 
 def test_raw_summary_is_bounded_and_does_not_include_values() -> None:

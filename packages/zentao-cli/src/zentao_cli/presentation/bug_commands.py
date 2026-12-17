@@ -9,12 +9,12 @@ from typing import TextIO
 
 import click
 
-from zentao_cli.adapters.files import replace_with_retry
 from zentao_cli.application import ZentaoApplication
 from zentao_cli.composition import ApplicationRuntime
 from zentao_cli.domain import CommandResult
 from zentao_cli.domain.json import JsonObject
 from zentao_cli.domain.limits import DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE
+from zentao_cli.files import replace_with_retry
 from zentao_cli.modules.bugs.models import BugQuery, BugScope, BugStatus
 from zentao_cli.security import sanitize_external
 

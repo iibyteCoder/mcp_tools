@@ -11,9 +11,9 @@ from urllib.parse import urlencode
 import httpx
 from pydantic import JsonValue
 
-from zentao_cli.adapters.files import replace_with_retry
 from zentao_cli.domain import ApiError, AuthenticationError, DownloadResult, SessionExpiredError
 from zentao_cli.domain.json import JsonObject
+from zentao_cli.files import replace_with_retry
 
 DOWNLOAD_CHUNK_SIZE = 256 * 1024
 CONTENT_TYPE_HEADER = "Content-Type"
