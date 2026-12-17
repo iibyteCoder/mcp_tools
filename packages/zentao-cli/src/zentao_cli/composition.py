@@ -25,7 +25,7 @@ from zentao_cli.bootstrap.bugs import create_bug_services
 from zentao_cli.bootstrap.work import create_work_services
 from zentao_cli.domain import AuthenticationError, Profile
 from zentao_cli.domain.access import IdentitySummary
-from zentao_cli.domain.capabilities import BackendCapabilities
+from zentao_cli.domain.capabilities import UNKNOWN_CAPABILITIES
 from zentao_cli.domain.limits import DEFAULT_CONCURRENCY
 from zentao_cli.modules.bugs.adapters import BugGateway
 from zentao_cli.modules.catalog.adapters import CatalogGateway
@@ -132,7 +132,7 @@ async def diagnose(
     }
     authenticated = False
     identity: IdentitySummary | None = None
-    capabilities = BackendCapabilities()
+    capabilities = UNKNOWN_CAPABILITIES
     authentication: AuthenticationCheck | None = None
     backend_name: str | None = None
 

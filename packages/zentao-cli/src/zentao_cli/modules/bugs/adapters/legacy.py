@@ -29,6 +29,7 @@ from zentao_cli.modules.bugs.adapters.content import (
 )
 from zentao_cli.modules.bugs.constants import EVIDENCE_EXTENSION, MAX_EVIDENCE_BYTES, PNG_SIGNATURE
 from zentao_cli.modules.bugs.enums import BugAssignmentError, BugVendorField
+from zentao_cli.modules.bugs.evidence_files import UPLOAD_SIZE_TEXT
 from zentao_cli.modules.bugs.models import BugQuery, BugScope
 
 
@@ -158,7 +159,7 @@ class LegacyBugAdapter:
         if not re.fullmatch(r"[a-zA-Z0-9]+", uid):
             raise CommandError(ErrorCode.INVALID_UPLOAD, "无效图片会话标识")
         if not content.startswith(PNG_SIGNATURE) or len(content) > MAX_EVIDENCE_BYTES:
-            raise CommandError(ErrorCode.INVALID_UPLOAD, "只支持不超过 10 MiB 的 PNG 图片")
+            raise CommandError(ErrorCode.INVALID_UPLOAD, UPLOAD_SIZE_TEXT)
         response = await self.session.http.post(
             f"file-ajaxUpload-{uid}.json",
             params=self.session.session_params(),

@@ -10,24 +10,16 @@ from zentao_cli.adapters.http import HttpBackend, decode_json, raise_http
 from zentao_cli.domain import (
     ApiError,
     AuthenticationError,
-    BackendCapabilities,
     BackendState,
     DownloadResult,
 )
+from zentao_cli.domain.capabilities import REST_CAPABILITIES
 from zentao_cli.domain.json import JsonObject
 
 
 class RestV1Backend(HttpBackend):
     name = BackendState.REST_V1
-    capabilities = BackendCapabilities(
-        identity=True,
-        catalog=True,
-        bug_read=True,
-        file_read=True,
-        bug_workflow=False,
-        raw_read=True,
-        build_catalog=True,
-    )
+    capabilities = REST_CAPABILITIES
 
     async def authenticate(self, account: str, password: str) -> None:
         response = await self.http.post(

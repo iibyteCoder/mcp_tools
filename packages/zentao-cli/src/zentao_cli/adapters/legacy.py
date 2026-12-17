@@ -19,24 +19,16 @@ from zentao_cli.adapters.http import (
 from zentao_cli.domain import (
     ApiError,
     AuthenticationError,
-    BackendCapabilities,
     BackendState,
     DownloadResult,
 )
+from zentao_cli.domain.capabilities import LEGACY_CAPABILITIES
 from zentao_cli.domain.json import JsonObject
 
 
 class LegacySessionBackend(HttpBackend):
     name = BackendState.LEGACY
-    capabilities = BackendCapabilities(
-        identity=True,
-        catalog=True,
-        bug_read=True,
-        file_read=True,
-        bug_workflow=True,
-        raw_read=True,
-        build_catalog=True,
-    )
+    capabilities = LEGACY_CAPABILITIES
 
     def __init__(self, http: Any) -> None:
         super().__init__(http)

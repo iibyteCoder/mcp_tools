@@ -14,11 +14,11 @@ from zentao_cli.modules.bugs.constants import (
     EVIDENCE_EXTENSION,
     MAX_EVIDENCE_BYTES,
     MAX_EVIDENCE_FILES,
-    PNG_SIGNATURE,
 )
 from zentao_cli.modules.bugs.enums import BugActionType, BugOperation, BugVendorField
+from zentao_cli.modules.bugs.evidence_files import freeze_evidence, recheck_evidence
 from zentao_cli.modules.bugs.field_snapshots import business_fields
-from zentao_cli.modules.bugs.mutation_models import CommentPlan, EvidenceFile
+from zentao_cli.modules.bugs.mutation_models import CommentPlan
 from zentao_cli.modules.bugs.permissions import permission_denied
 from zentao_cli.modules.bugs.ports import BugWritePort
 from zentao_cli.platform.digests import content_digest
@@ -92,26 +92,7 @@ class CommentWorkflow:
         body = normalize_body(body)
         if not body or "\ufffd" in body or sanitize_text(body) != body:
             raise CommandError(ErrorCode.INVALID_COMMENT, "备注不能为空、含替换字符或可疑凭据文本")
-        files = []
-        if len(attachments) > MAX_EVIDENCE_FILES:
-            raise CommandError(ErrorCode.INVALID_EVIDENCE, "最多支持 10 张 PNG 图片")
-        for path in attachments:
-            path = path.expanduser().resolve()
-            if not path.is_file() or not 0 < path.stat().st_size <= MAX_EVIDENCE_BYTES:
-                raise CommandError(ErrorCode.INVALID_EVIDENCE, "证据文件不存在或超过 10 MiB")
-            content = path.read_bytes()
-            if path.suffix.lower() != f".{EVIDENCE_EXTENSION}" or not content.startswith(
-                PNG_SIGNATURE
-            ):
-                raise CommandError(ErrorCode.INVALID_EVIDENCE, "当前仅支持 PNG 图片证据")
-            files.append(
-                EvidenceFile(
-                    path=str(path),
-                    name=path.name,
-                    size=len(content),
-                    sha256=hashlib.sha256(content).hexdigest(),
-                )
-            )
+        files = freeze_evidence(attachments, code=ErrorCode.INVALID_EVIDENCE)
         before = await self.gateway.bug(bug_id)
         if before.id != bug_id:
             raise CommandError(ErrorCode.TARGET_MISMATCH, "服务端返回了其他 Bug")
@@ -134,7 +115,7 @@ class CommentWorkflow:
             bug_id=bug_id,
             body=body,
             actor=actor.account,
-            evidence=tuple(files),
+            evidence=files,
             before_fields=business_fields(before),
             before_action_ids=tuple(a.id for a in before.actions if a.id is not None),
             edit_action=edit_action,
@@ -174,15 +155,7 @@ class CommentWorkflow:
 
     async def prepare(self, plan: CommentPlan, record: JournalRecord) -> None:
         # Freeze all bytes before the first remote side effect.
-        contents: list[tuple[str, bytes]] = []
-        for item in plan.evidence:
-            path = Path(item.path)
-            if not path.is_file() or path.stat().st_size != item.size:
-                raise CommandError(OperationError.INPUT_CHANGED, "计划中的图片文件已变化")
-            content = path.read_bytes()
-            if hashlib.sha256(content).hexdigest() != item.sha256:
-                raise CommandError(OperationError.INPUT_CHANGED, "计划中的图片内容已变化")
-            contents.append((item.name, content))
+        contents = recheck_evidence(plan.evidence)
         current = await self.gateway.bug(plan.bug_id)
         record["before_action_ids"] = [
             action.id for action in current.actions if action.id is not None

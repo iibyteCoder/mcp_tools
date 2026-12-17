@@ -11,9 +11,7 @@ from zentao_cli.adapters.authentication import (
     clear_authentication,
     store_authentication,
 )
-from zentao_cli.adapters.legacy import LegacySessionBackend
 from zentao_cli.adapters.probe import probe
-from zentao_cli.adapters.rest import RestV1Backend
 from zentao_cli.application.diagnostics import (
     AuthenticationCheck,
     AuthenticationReport,
@@ -22,7 +20,7 @@ from zentao_cli.application.diagnostics import (
 )
 from zentao_cli.application.facade import ZentaoApplication
 from zentao_cli.composition import diagnose
-from zentao_cli.domain import BackendCapabilities, BackendName
+from zentao_cli.domain.capabilities import capabilities_for_backend
 from zentao_cli.domain.json import JsonObject
 
 from .context import AppContext
@@ -98,7 +96,7 @@ def register_access(root: click.Group, org: click.Group) -> None:
                 reachable=result.reachable,
                 version=result.version,
                 detail=result.detail,
-                capabilities=_capabilities(result.backend),
+                capabilities=capabilities_for_backend(result.backend),
             )
 
         execute_async(context, "system.server.probe", operation)
@@ -111,14 +109,6 @@ def register_access(root: click.Group, org: click.Group) -> None:
     @click.pass_obj
     def user_me(context: AppContext) -> None:
         execute(context, "org.user.me", lambda application: application.identity())
-
-
-def _capabilities(backend: str) -> BackendCapabilities:
-    if backend == BackendName.LEGACY:
-        return LegacySessionBackend.capabilities
-    if backend == BackendName.REST_V1:
-        return RestV1Backend.capabilities
-    return BackendCapabilities()
 
 
 def _read_password(password_stdin: bool) -> str:

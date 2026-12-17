@@ -7,7 +7,6 @@ name known values and preferred defaults, they never reject a server value.
 
 from __future__ import annotations
 
-import hashlib
 from pathlib import Path
 from typing import Any, Protocol, cast
 from uuid import uuid4
@@ -23,12 +22,8 @@ from zentao_cli.domain.json import JsonObject, parse_json_object
 from zentao_cli.modules.bugs.constants import (
     DEFAULT_BUG_TYPE,
     DEFAULT_BUG_VERSION,
-    EVIDENCE_EXTENSION,
     MAX_ASSIGNABLE_PEOPLE,
     MAX_CREATE_SCAN,
-    MAX_EVIDENCE_BYTES,
-    MAX_EVIDENCE_FILES,
-    PNG_SIGNATURE,
 )
 from zentao_cli.modules.bugs.creation_models import (
     BugCreateDraft,
@@ -62,6 +57,7 @@ from zentao_cli.modules.bugs.enums import (
     BugFormError,
     BugOperation,
 )
+from zentao_cli.modules.bugs.evidence_files import freeze_evidence, recheck_evidence
 from zentao_cli.modules.bugs.models import (
     BugDetail,
     BugQuery,
@@ -281,15 +277,7 @@ class BugCreateService:
         files = plan.precondition.evidence
         if not files:
             return
-        contents: list[tuple[str, bytes]] = []
-        for item in files:
-            path = Path(item.path)
-            if not path.is_file() or path.stat().st_size != item.size:
-                raise CommandError(OperationError.INPUT_CHANGED, "计划中的图片文件已变化")
-            content = path.read_bytes()
-            if hashlib.sha256(content).hexdigest() != item.sha256:
-                raise CommandError(OperationError.INPUT_CHANGED, "计划中的图片内容已变化")
-            contents.append((item.name, content))
+        contents = recheck_evidence(files)
         record["uploaded"] = []
         try:
             self._album_uid = await self.uploads.run(record, contents, self._upload)
@@ -389,41 +377,7 @@ class BugCreateService:
     def _evidence_files(self, images: tuple[Path, ...]) -> tuple[EvidenceFile, ...]:
         """Freeze the image bytes' identity now so apply can never upload others."""
 
-        if not images:
-            return ()
-        if len(images) > MAX_EVIDENCE_FILES:
-            raise CommandError(
-                BugCreateError.INVALID_DRAFT,
-                f"最多支持 {MAX_EVIDENCE_FILES} 张 PNG 图片",
-                details={"count": len(images), "max": MAX_EVIDENCE_FILES},
-            )
-        files: list[EvidenceFile] = []
-        for path in images:
-            resolved = path.expanduser().resolve()
-            if not resolved.is_file() or not 0 < resolved.stat().st_size <= MAX_EVIDENCE_BYTES:
-                raise CommandError(
-                    BugCreateError.INVALID_DRAFT,
-                    "图片文件不存在或超过 10 MiB",
-                    details={"path": str(resolved)},
-                )
-            content = resolved.read_bytes()
-            if resolved.suffix.lower() != f".{EVIDENCE_EXTENSION}" or not content.startswith(
-                PNG_SIGNATURE
-            ):
-                raise CommandError(
-                    BugCreateError.INVALID_DRAFT,
-                    "当前仅支持 PNG 图片",
-                    details={"path": str(resolved)},
-                )
-            files.append(
-                EvidenceFile(
-                    path=str(resolved),
-                    name=resolved.name,
-                    size=len(content),
-                    sha256=hashlib.sha256(content).hexdigest(),
-                )
-            )
-        return tuple(files)
+        return freeze_evidence(images, code=BugCreateError.INVALID_DRAFT)
 
     async def _recent(self, product_id: int) -> tuple[BugSummary, ...]:
         query = BugQuery(
