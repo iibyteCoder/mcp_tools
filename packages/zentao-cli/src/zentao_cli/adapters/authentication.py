@@ -2,23 +2,28 @@
 
 from __future__ import annotations
 
-import hashlib
-import json
 from collections.abc import Generator, Mapping, Sequence
 from contextlib import AbstractContextManager, contextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any, Protocol
 
 import httpx
 import keyring
-from filelock import FileLock
-from filelock import Timeout as FileLockTimeout
 
-from zentao_cli.adapters.config import clear_password, config_dir, store_password
+from zentao_cli.adapters.config import clear_password, store_password
 from zentao_cli.adapters.legacy import LegacySessionBackend
 from zentao_cli.adapters.ports import BackendPort
 from zentao_cli.adapters.rest import RestV1Backend
+from zentao_cli.adapters.session_vault import (
+    SESSION_KEYRING_SERVICE,
+    FileSessionVault,
+    StoredSession,
+    _fingerprint,
+    decode_session,
+    encode_session,
+    session_lock,
+)
 from zentao_cli.domain import (
     ApiError,
     AuthenticationError,
@@ -30,21 +35,7 @@ from zentao_cli.domain import (
     Profile,
 )
 
-SESSION_KEYRING_SERVICE = "zentao-cli/session"
 SESSION_TTL = timedelta(hours=8)
-
-
-@dataclass(frozen=True, slots=True)
-class StoredSession:
-    backend: str
-    account: str
-    session_name: str = field(repr=False)
-    session_id: str = field(repr=False)
-    created_at: datetime
-    expires_at: datetime
-
-    def is_current(self, now: datetime) -> bool:
-        return bool(self.session_id) and self.created_at <= now < self.expires_at
 
 
 class SessionVault(Protocol):
@@ -53,11 +44,6 @@ class SessionVault(Protocol):
     def load(self, profile: Profile, backend: str) -> StoredSession | None: ...
     def store(self, profile: Profile, session: StoredSession) -> None: ...
     def delete(self, profile: Profile, backend: str) -> bool: ...
-
-
-def _fingerprint(profile: Profile, backend: str) -> str:
-    canonical = "\0".join((profile.base_url.rstrip("/").casefold(), profile.account, backend))
-    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
 class NullSessionVault:
@@ -81,73 +67,48 @@ class NullSessionVault:
 
 
 class KeyringSessionVault:
-    """Persist Session credentials in the OS Keyring under a profile fingerprint."""
+    """Legacy read-compatible Session store that keeps entries in the OS Keyring.
+
+    Session caching moved to :class:`FileSessionVault`; this adapter remains as the
+    compatibility reader for entries written by earlier releases and as a test double.
+    """
 
     @staticmethod
     def _key(profile: Profile, backend: str) -> str:
         return _fingerprint(profile, backend)
 
-    @contextmanager
-    def locked(self, profile: Profile, backend: str) -> Generator[None, None, None]:
-        fingerprint = self._key(profile, backend)
-        lock_dir = config_dir() / "locks"
-        lock_dir.mkdir(parents=True, exist_ok=True)
-        try:
-            with FileLock(
-                lock_dir / f"session-{fingerprint}.lock",
-                timeout=profile.timeout,
-                preserve_lock_file=True,
-            ):
-                yield
-        except FileLockTimeout as error:
-            raise ConfigurationError("等待禅道认证锁超时") from error
+    def locked(self, profile: Profile, backend: str) -> AbstractContextManager[None]:
+        return session_lock(profile, backend)
 
     def load(self, profile: Profile, backend: str) -> StoredSession | None:
         try:
             raw = keyring.get_password(SESSION_KEYRING_SERVICE, self._key(profile, backend))
-        except keyring.errors.KeyringError:
+        except Exception:
+            # 系统后端抛出的异常类型不受 keyring 契约约束（Windows 凭据库写满时是
+            # pywintypes.error，并非 KeyringError 子类）；缓存读取失败只能降级。
             return None
         if not raw:
             return None
-        try:
-            value = json.loads(raw)
-            return StoredSession(
-                backend=str(value["backend"]),
-                account=str(value["account"]),
-                session_name=str(value["session_name"]),
-                session_id=str(value["session_id"]),
-                created_at=datetime.fromtimestamp(float(value["created_at"]), UTC),
-                expires_at=datetime.fromtimestamp(float(value["expires_at"]), UTC),
-            )
-        except (KeyError, TypeError, ValueError, json.JSONDecodeError):
+        session = decode_session(raw)
+        if session is None:
             self.delete(profile, backend)
-            return None
+        return session
 
     def store(self, profile: Profile, session: StoredSession) -> None:
-        value = json.dumps(
-            {
-                "backend": session.backend,
-                "account": session.account,
-                "session_name": session.session_name,
-                "session_id": session.session_id,
-                "created_at": session.created_at.timestamp(),
-                "expires_at": session.expires_at.timestamp(),
-            },
-            separators=(",", ":"),
-        )
         try:
             keyring.set_password(
                 SESSION_KEYRING_SERVICE,
                 self._key(profile, session.backend),
-                value,
+                encode_session(session),
             )
-        except keyring.errors.KeyringError:
+        except Exception:
+            # 同上：缓存写入失败不得影响已经完成的登录。
             return
 
     def delete(self, profile: Profile, backend: str) -> bool:
         try:
             keyring.delete_password(SESSION_KEYRING_SERVICE, self._key(profile, backend))
-        except (keyring.errors.KeyringError, keyring.errors.PasswordDeleteError):
+        except Exception:
             return False
         return True
 
@@ -288,10 +249,16 @@ class AuthenticationCoordinator:
             )
 
 
+def build_session_vault() -> SessionVault:
+    """Return the production Session cache: user-private files, keyring read-compat."""
+
+    return FileSessionVault()
+
+
 def store_authentication(profile: Profile, password: str) -> None:
     """Store a new password and invalidate every cached authenticated Session."""
 
-    vault = KeyringSessionVault()
+    vault = build_session_vault()
     with vault.locked(profile, BackendState.LEGACY):
         store_password(profile, password)
         vault.delete(profile, BackendState.LEGACY)
@@ -300,7 +267,7 @@ def store_authentication(profile: Profile, password: str) -> None:
 def clear_authentication(profile: Profile) -> dict[str, bool]:
     """Clear both durable password and Session credentials for one profile."""
 
-    vault = KeyringSessionVault()
+    vault = build_session_vault()
     with vault.locked(profile, BackendState.LEGACY):
         return {
             "credential_removed": clear_password(profile),
@@ -311,10 +278,12 @@ def clear_authentication(profile: Profile) -> dict[str, bool]:
 __all__ = [
     "AuthenticationCoordinator",
     "AuthenticationOutcome",
+    "FileSessionVault",
     "KeyringSessionVault",
     "NullSessionVault",
     "SessionVault",
     "StoredSession",
+    "build_session_vault",
     "clear_authentication",
     "store_authentication",
 ]

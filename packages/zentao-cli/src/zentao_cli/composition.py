@@ -9,7 +9,7 @@ from types import TracebackType
 import httpx
 from platformdirs import user_data_dir
 
-from zentao_cli.adapters.authentication import KeyringSessionVault, SessionVault
+from zentao_cli.adapters.authentication import SessionVault, build_session_vault
 from zentao_cli.adapters.config import ResolvedCredential, resolve_credential
 from zentao_cli.adapters.gateway import ZentaoGateway
 from zentao_cli.adapters.probe import probe
@@ -52,7 +52,7 @@ class ApplicationRuntime:
             resolved.secret,
             concurrency=concurrency,
             transport=transport,
-            session_vault=session_vault or KeyringSessionVault(),
+            session_vault=session_vault or build_session_vault(),
         )
         scope = content_digest(
             {
