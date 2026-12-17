@@ -8,7 +8,7 @@ name known values and preferred defaults, they never reject a server value.
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any, Protocol, cast
+from typing import Protocol
 from uuid import uuid4
 
 from zentao_cli.domain import (
@@ -68,7 +68,11 @@ from zentao_cli.modules.bugs.models import (
 from zentao_cli.modules.bugs.mutation_models import EvidenceFile
 from zentao_cli.modules.bugs.ports import BugFormPort, BugReadPort, BugWritePort
 from zentao_cli.modules.catalog.models import PersonReference
-from zentao_cli.platform.operations.models import JournalRecord, OperationError
+from zentao_cli.platform.operations.models import (
+    JournalRecord,
+    OperationError,
+    require_current_schema,
+)
 from zentao_cli.platform.operations.store import OperationStore
 from zentao_cli.platform.operations.uploads import UploadStepRunner
 from zentao_cli.platform.operations.workflow import OperationPipeline
@@ -302,7 +306,7 @@ class BugCreateService:
     async def send(self, plan: BugCreatePlan, record: JournalRecord) -> None:
         if self._duplicate is not None:
             # Zero transport writes for an already existing same-title Bug.
-            _journal(record)["existing_bug_id"] = self._duplicate.id
+            record["existing_bug_id"] = self._duplicate.id
             self.store.save(record)
             return
         document = plan.payload.model_dump(mode="json")
@@ -320,16 +324,18 @@ class BugCreateService:
         identifier = created_bug_id(response)
         if identifier is not None:
             # Persist the id before any read-back so a restart never resends.
-            _journal(record)["created_bug_id"] = identifier
+            record["created_bug_id"] = identifier
             self.store.save(record)
 
     async def readback(self, plan: BugCreatePlan, record: JournalRecord) -> JsonObject | None:
-        if self._duplicate is not None:
-            return duplicate_result(self._duplicate).model_dump(mode="json")
         uploaded = _uploaded_ids(record)
-        recorded = _journal(record).get("created_bug_id")
+        recorded = record.get("created_bug_id")
         if isinstance(recorded, int):
+            # The persisted id is the strongest recovery fact: never rescan for it.
             return await self._result(plan, recorded, adopted=False, uploaded=uploaded)
+        existing = self._duplicate or _recorded_duplicate(record)
+        if existing is not None:
+            return duplicate_result(existing).model_dump(mode="json")
         recent = [existing_summary(bug) for bug in await self._recent(int(plan.payload.product))]
         candidates = adoption_candidates(recent, plan, plan.actor)
         if len(candidates) == 1:
@@ -408,9 +414,11 @@ class BugCreateService:
 
     async def verify(self, target: JournalRecord | str) -> JsonObject:
         record = self._record(target)
+        require_current_schema(record)
         return (await self.pipeline.verify(self, record)).result
 
     async def resume(self, record: JournalRecord) -> JsonObject:
+        require_current_schema(record)
         return (await self.pipeline.resume(self, record)).result
 
     def _record(self, target: JournalRecord | str) -> JournalRecord:
@@ -420,10 +428,11 @@ class BugCreateService:
         return record
 
 
-def _journal(record: JournalRecord) -> dict[str, Any]:
-    """Creation keeps one recovery fact beyond the typed journal core."""
+def _recorded_duplicate(record: JournalRecord) -> ExistingBug | None:
+    """The duplicate this write already detected, persisted for later recovery."""
 
-    return cast("dict[str, Any]", record)
+    identifier = record.get("existing_bug_id")
+    return ExistingBug(id=identifier) if isinstance(identifier, int) else None
 
 
 def _uploaded_ids(record: JournalRecord) -> tuple[int, ...]:

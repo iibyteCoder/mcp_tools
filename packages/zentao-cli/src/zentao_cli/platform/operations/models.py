@@ -6,6 +6,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, field_validator
 
+from zentao_cli.domain import CommandError
 from zentao_cli.domain.errors import ErrorCode
 from zentao_cli.domain.json import JsonObject
 
@@ -74,6 +75,12 @@ class UploadedFile(BaseModel):
 
 
 class JournalRecord(TypedDict):
+    """Persisted journal core plus the resource recovery facts it may carry.
+
+    Every recovery fact is `NotRequired`: journals written before the fact
+    existed must stay readable and round-trip unchanged.
+    """
+
     operation_id: str
     operation: str
     scope: str
@@ -83,6 +90,26 @@ class JournalRecord(TypedDict):
     steps: dict[str, JournalStepRecord]
     before_action_ids: NotRequired[list[int]]
     uploaded: NotRequired[list[UploadedFileRecord]]
+    # bug.create recovery facts: the pre-existing Bug whose title stopped the
+    # write, and the id the server returned before the first read-back.
+    existing_bug_id: NotRequired[int]
+    created_bug_id: NotRequired[int]
+
+
+def require_current_schema(record: JournalRecord) -> None:
+    """Reject pre-v3 journals before any read-back or resend.
+
+    Every plan frozen by the current release carries `schema_version`; a record
+    without it was written by 2.2 and is explicitly unsupported. All write
+    modules call this one guard so `ops verify`/`ops resume` report the same code.
+    """
+
+    if "schema_version" not in record["plan"]:
+        raise CommandError(
+            OperationError.UNSUPPORTED_RECORD,
+            "旧版操作记录不支持核验，请用当前版本重新生成计划",
+            details={"operation_id": record["operation_id"]},
+        )
 
 
 OperationResult: TypeAlias = JsonObject | JournalRecord

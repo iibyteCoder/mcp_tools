@@ -27,9 +27,9 @@ zentao-cli --profile company system auth store
 
 密码只能进入 Keyring 或临时 `ZENTAO_PASSWORD`，不得写入参数、仓库、输出或提示词。`system auth store` 是替换凭据，不是刷新命令；只有 `credential_source` 为 `missing|unavailable` 或用户确认密码已变更时，才请用户在本机终端执行。`--password-stdin` 支持管道和 PTY，PTY 会关闭输入回显；仍不得把真实密码放进智能体命令或对话。
 
-优先用 `system doctor` 一次检查配置、凭据来源、服务器、认证、身份和 backend capabilities。凭据来源精确为 `environment|keyring|missing|unavailable`。Legacy 首次登录后把 Session 安全保存在操作系统 Keyring，后续一次性命令通过只读身份请求验证；只有响应含明确且匹配的账号才算有效，登录跳转或缺失身份字段都使缓存失效。缓存最长 8 小时且有跨进程冷登录锁；REST v1 不复用。`authentication.method` 为 `password-login|cached-session`，只附带复用布尔值和安全 age。doctor 复用一次认证连接并返回 `timings_ms`；identity 严格只有 `id/account/display_name`。
+优先用 `system doctor` 一次检查配置、凭据来源、服务器、认证、身份和 backend capabilities。凭据来源精确为 `environment|keyring|missing|unavailable`。密码只进系统凭据库；Legacy 首次登录后把 Session 缓存在 `system profile path` 的 `config.toml` 同目录 `sessions/<指纹>.json`（POSIX 0600，Windows 依赖用户目录 ACL，写入前清理过期项，删掉该目录即强制重登；缓存故障只降级不报错）。后续一次性命令通过只读身份请求验证；只有响应含明确且匹配的账号才算有效，登录跳转或缺失身份字段都使缓存失效。缓存最长 8 小时且有跨进程冷登录锁；REST v1 不复用。`authentication.method` 为 `password-login|cached-session`，只附带复用布尔值和安全 age。doctor 复用一次认证连接并返回 `timings_ms`；identity 严格只有 `id/account/display_name`。
 
-缓存失效且凭据可用时，CLI 在认证锁内重新登录。Legacy 只读业务请求若识别到 Session 过期，会强制丢弃旧 Session、刷新并重放一次；第二次仍过期则返回 `SESSION_EXPIRED`。写请求不自动重放。`system auth clear` 同时删除本地密码和 Session，且不向服务端 logout。不得自行导出浏览器 Cookie、把 Session 写入文件，或绕过 CLI 重放请求。若任何输出出现密码 Hash、用户登录 IP 等私密身份字段、Session、Cookie 或完整厂商用户对象，应立即停止使用并视为安全缺陷。`system profile show` 和 `system doctor` 中用于诊断的已配置服务器 `base_url`（可能包含服务器 IP）允许展示。
+缓存失效且凭据可用时，CLI 在认证锁内重新登录。Legacy 只读业务请求若识别到 Session 过期，会强制丢弃旧 Session、刷新并重放一次；第二次仍过期则返回 `SESSION_EXPIRED`。写请求不自动重放。`system auth clear` 同时删除本地密码和 Session，且不向服务端 logout。不得自行导出浏览器 Cookie、手写 Session 文件，或绕过 CLI 重放请求（CLI 自己的 `sessions/*.json` 缓存除外）。若任何输出出现密码 Hash、用户登录 IP 等私密身份字段、Session、Cookie 或完整厂商用户对象，应立即停止使用并视为安全缺陷。`system profile show` 和 `system doctor` 中用于诊断的已配置服务器 `base_url`（可能包含服务器 IP）允许展示。
 
 ## 统一机器协议
 

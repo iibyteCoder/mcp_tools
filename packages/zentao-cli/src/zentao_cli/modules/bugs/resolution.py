@@ -25,7 +25,11 @@ from zentao_cli.modules.bugs.resolution_policy import (
     resolution_facts,
     resolution_permission_denied,
 )
-from zentao_cli.platform.operations.models import JournalRecord, OperationError
+from zentao_cli.platform.operations.models import (
+    JournalRecord,
+    OperationError,
+    require_current_schema,
+)
 from zentao_cli.platform.operations.store import OperationStore
 from zentao_cli.platform.operations.workflow import OperationPipeline, OperationPlan
 
@@ -146,22 +150,12 @@ class BugResolutionService:
         return outcome.result
 
     async def verify(self, record: JournalRecord) -> JsonObject:
-        self._require_current_schema(record)
+        require_current_schema(record)
         return (await self.pipeline.verify(self, record)).result
 
     async def resume(self, record: JournalRecord) -> JsonObject:
-        self._require_current_schema(record)
+        require_current_schema(record)
         return (await self.pipeline.resume(self, record)).result
-
-    @staticmethod
-    def _require_current_schema(record: JournalRecord) -> None:
-        # v2.2 journals carry no schema_version and are explicitly unsupported.
-        if "schema_version" not in record["plan"]:
-            raise CommandError(
-                OperationError.UNSUPPORTED_RECORD,
-                "旧版操作记录不支持核验，请用当前版本重新生成计划",
-                details={"operation_id": record["operation_id"]},
-            )
 
 
 __all__ = [

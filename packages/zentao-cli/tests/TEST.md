@@ -1,6 +1,20 @@
 # 测试计划
 
-## 3.2 Bug 创建能力验收（2026-12-15）
+## 当前门禁（2026-12-17，3.3.1）
+
+现行契约以代码与 [README.md](../README.md) 为准。本文其余章节按发布时间倒序记录，标题中的版本号/日期表示该次验收的时点；其中的命令、参数、类名、数字都是当时的记录，**不是现行门禁口径**。
+
+```powershell
+# 包内非 live 测试（CWD=packages/zentao-cli）
+uv run python -m pytest -q -m "not live"
+# 仓库根：静态检查（mypy 必须带包级配置，python_version=3.11）
+uv run ruff check packages/zentao-cli/src packages/zentao-cli/tests
+uv run python -m mypy --config-file packages/zentao-cli/pyproject.toml packages/zentao-cli/src
+```
+
+最近一次实测（2026-12-17，W6 工作树）：包内 `481 passed, 7 deselected`（exit 0）；ruff 通过（exit 0）；mypy 通过 137 个源文件（exit 0）。`uv sync` 只在仓库根执行：dev 依赖组定义在根 `pyproject.toml`，在包目录内同步会卸载检查工具。
+
+## 3.2 Bug 创建能力验收（2026-12-15，3.2.0 版本记录）
 
 - 新增覆盖（60 项，`pytest --collect-only` 实测 18 + 15 + 9 + 9 + 9）：`test_bug_options.py` 的表单选项解析与默认值、双信封响应、人员降级、GET-only 与 CLI 契约；`test_bug_creation_plan.py` 的零写计划、服务端权威校验、`openedBuild` 创建页来源与降级、标题/日期归一、`existing_bugs` 边界；`test_bug_creation_apply.py` 的单次写入、三态回读、超时认领恰 1 条、重复 apply 不重写；`test_bug_creation_idempotency.py` 的客户端前置幂等闸门（同名含已关闭与空白归一 → `duplicate_existing` 零上传零 POST、计划后新增同名仍被拦、产品列表读取失败 → `PRECONDITION_FAILED` 不创建、瞬时失败重试一次、唯一标题正常创建）；`test_bug_creation_images.py` 的 PNG 上限与 SHA-256 冻结、上传失败不创建、提交载荷 `uid/files[]`、回读附件与步骤内嵌双条件。
 - 自动化只在 MockTransport 上运行，测试目录不向真实禅道发送 POST；真实创建验收见下方结论，不以测试通过代替。
@@ -40,6 +54,8 @@ zentao-cli --version
 - 范围限制：任务/工时写入针对单人根任务，任务编辑要求 wait/doing/pause，工时拒绝 closed/cancel；REST 任务/工时、多人/父子任务写入和批量日报提交尚未开放。日报 complete 仅表示所声明可见范围内读取完整。
 
 以下为历史版本测试记录。
+
+> 历史章节的命令、参数、类名、版本号均属当时口径，不得作为现行契约引用。已知被现行实现取代的旧口径：旧 `Mutation` 工作流类（现为 `OperationPipeline` + `MutationCoordinator`）；独立确认闸门（原计划要求 apply 带 `confirm`，现由 `--execute` 或 `--plan-out` + `ops apply` 授权）；会话存操作系统凭据库（现为 `system profile path` 同目录 `sessions/*.json` 文件缓存）；包目录内 `uv sync --all-groups` 安装（现只在仓库根执行）。
 
 本文档在测试实现前创建。
 
@@ -156,7 +172,7 @@ zentao-cli --version
 - `--inspect`、`--plan`、`--apply` 必须且只能选择一个；inspect 只读取事实，plan 只生成确定性计划，两者均不发送 POST。
 - 支持的 resolution 严格为 `fixed|bydesign|duplicate|external|notrepro|postponed|willnotfix`。
 - `fixed` 缺少字符串 build 返回 `BUILD_REQUIRED` 和 `allowed_builds`；`trunk` 必须合法。`duplicate` 缺少目标返回稳定错误；其他 resolution 不接受无关字段。
-- apply 必须 `--confirm ID` 与目标完全一致；确认失败、权限不足、非 active 状态和服务端状态冲突都在 POST 前拒绝。
+- apply 必须在目标、权限、状态和服务端前置条件上完全一致，任何不一致都在 POST 前拒绝（原计划要求独立的 `confirm` 闸门；该参数在 3.3 已删除，现行授权入口是 `--execute` 或 `--plan-out` + `ops apply`）。
 - Legacy adapter 只允许向 `bug-resolve-{id}.json` 提交白名单字段 `resolution/resolvedBuild/duplicateBug/assignedTo/comment`；不存在通用 POST、批量解决或 raw 写入口。
 - POST 成功后必须回读并验证状态、解决方案、版本、人员和 Resolved action/history，只有全部一致才返回 `verified: true`。
 - POST 超时后先 GET：若目标已经生效则返回已验证结果；若未生效则返回不可盲重试的稳定错误。相同目标已解决返回幂等结果，目标不同返回冲突。

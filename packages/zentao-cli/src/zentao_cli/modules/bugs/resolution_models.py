@@ -12,9 +12,11 @@ from zentao_cli.modules.catalog.builds import BuildReference, BuildSelection, re
 
 
 class ResolveMode(StrEnum):
+    # `apply` was removed with the dead confirmation gate: it never reached the
+    # journal (no persisted plan has it), and the CLI authorizes writes through
+    # `--execute` / `--plan-out` + `ops apply` instead.
     INSPECT = "inspect"
     PLAN = "plan"
-    APPLY = "apply"
 
 
 class Resolution(StrEnum):
@@ -37,6 +39,8 @@ class ResolveIntent(BaseModel):
     duplicate_bug: int | None = Field(default=None, gt=0)
     assigned_to: str = ""
     comment: str = ""
+    # Legacy read compatibility only: pre-3.3 frozen plans carry this key (probed
+    # on all 525 local resolve plans, always null). No new plan may set it.
     confirm: int | None = Field(default=None, gt=0)
 
     @model_validator(mode="after")
@@ -58,8 +62,8 @@ class ResolveIntent(BaseModel):
             raise ValueError("只有 fixed 解决方案可以指定 build")
         if self.resolution is not Resolution.DUPLICATE and self.duplicate_bug is not None:
             raise ValueError("只有 duplicate 解决方案可以指定 duplicate_bug")
-        if self.mode is not ResolveMode.APPLY and self.confirm is not None:
-            raise ValueError("只有 apply 模式可以指定 confirm")
+        if self.confirm is not None:
+            raise ValueError("confirm 仅为旧记录兼容字段，新计划不接受")
         return self
 
 
@@ -69,6 +73,8 @@ class ResolvePlan(BaseModel):
     bug_id: int
     mode: ResolveMode
     payload: dict[str, str]
+    # Legacy read compatibility only: historical frozen plans carry this key with
+    # value false. The confirmation gate is gone, so new plans always set False.
     confirmation_required: bool
     build: BuildSelection | None = None
 
@@ -99,12 +105,6 @@ def build_resolve_plan(
             ErrorCode.DUPLICATE_BUG_REQUIRED,
             "duplicate 解决方案必须指定重复 Bug",
         )
-    if intent.mode is ResolveMode.APPLY and intent.confirm != intent.bug_id:
-        raise CommandError(
-            ErrorCode.CONFIRMATION_MISMATCH,
-            "确认值必须与目标 Bug ID 完全一致",
-            details={"expected": intent.bug_id, "received": intent.confirm},
-        )
     assert intent.resolution is not None
     payload: dict[str, str] = {
         "resolution": intent.resolution.value,
@@ -122,7 +122,7 @@ def build_resolve_plan(
         bug_id=intent.bug_id,
         mode=intent.mode,
         payload=payload,
-        confirmation_required=intent.mode is ResolveMode.APPLY,
+        confirmation_required=False,
         build=selected_build,
     )
 

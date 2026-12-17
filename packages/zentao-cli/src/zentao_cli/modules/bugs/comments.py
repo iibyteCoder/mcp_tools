@@ -25,6 +25,7 @@ from zentao_cli.platform.digests import content_digest
 from zentao_cli.platform.operations.models import (
     JournalRecord,
     OperationError,
+    require_current_schema,
 )
 from zentao_cli.platform.operations.store import OperationStore
 from zentao_cli.platform.operations.uploads import UploadStepRunner
@@ -244,9 +245,11 @@ class CommentWorkflow:
 
     async def verify(self, target: JournalRecord | str) -> JsonObject:
         record = self._record(target)
+        require_current_schema(record)
         return (await self.pipeline.verify(self, record)).result
 
     async def resume(self, record: JournalRecord) -> JsonObject:
+        require_current_schema(record)
         return await self.apply(record["plan"])
 
     def _record(self, target: JournalRecord | str) -> JournalRecord:

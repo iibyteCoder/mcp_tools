@@ -33,7 +33,7 @@ zentao-cli --profile company --json system doctor
 
 配置文件只保存地址、账号等非敏感信息。密码只能进入操作系统凭据库或临时 `ZENTAO_PASSWORD` 环境变量，不得进入仓库、参数或输出。
 
-`credentials.source` 精确返回 `environment|keyring|missing|unavailable`。Legacy 后端首次登录后把 Session 保存到操作系统 Keyring；后续进程先用只读 `my-profile` 验证并复用它，避免每条一次性命令都在 WebUI 形成新的登录记录。本地 Session 最长保留 8 小时，按服务器、账号和后端隔离，并由跨进程锁合并并发冷登录。REST v1 暂不复用 Session。
+`credentials.source` 精确返回 `environment|keyring|missing|unavailable`。密码只进操作系统凭据库；Legacy 后端首次登录后把 Session 缓存在 `system profile path` 输出的 `config.toml` 同目录下的 `sessions/<指纹>.json`（POSIX 下 0600，Windows 依赖用户目录 ACL；每次写入前清理已过期项，删除该目录即可强制重新登录），不占用系统凭据库。后续进程先用只读 `my-profile` 验证并复用它，避免每条一次性命令都在 WebUI 形成新的登录记录。本地 Session 最长保留 8 小时，按服务器、账号和后端隔离，并由跨进程锁合并并发冷登录；缓存读写失败只降级为本次不缓存，不使命令失败。REST v1 暂不复用 Session。
 
 `system auth check` 和 doctor 的 `authentication` 返回 `method`（`password-login|cached-session`）、`session_reused` 和安全的 `session_age_seconds`，绝不返回 Session、Cookie 或密码。doctor 复用连接时已经验证的身份；`timings_ms` 分别报告配置、凭据、连接、服务器、身份和总耗时。doctor 与 `org user me` 的身份严格只包含 `id/account/display_name`。`system auth store` 会使旧 Session 失效；`system auth clear` 同时删除本地密码和 Session，但不会向服务端发送 logout。Legacy 只读请求若在命令执行中明确遇到 Session 过期，会在认证锁内刷新并重试一次；写请求不会自动重放。恢复失败统一返回退出码 3 和 `SESSION_EXPIRED`，并给出 `system auth check`/`system auth store` 恢复动作。
 
@@ -237,7 +237,7 @@ zentao-cli --profile company --json ops verify OPERATION_UUID
 
 同一计划重复 apply 会读取本地记录并验证，绝不盲目重发。每次新建 plan 都代表新的业务意图，即使正文相同也不是重试。请求超时、部分上传或崩溃后先用 `ops verify`，它只读取远端。`ops resume UUID` 仅能继续尚未写入的备注计划，或验证已尝试的提交；不能跨进程重建已丢失的上传 album，不自动重传或清理孤立文件。resolve 也使用冻结计划与执行记录，不提供自动重发。
 
-旧版本（2.2）操作记录不再核验：`ops verify`/`ops resume` 对缺少当前 `schema_version` 的解决记录返回 `UNSUPPORTED_RECORD`，需用当前版本重新生成计划。
+旧版本（2.2）操作记录不再核验：`ops verify`/`ops resume` 对缺少当前 `schema_version` 的操作记录（解决、备注、创建）统一返回 `UNSUPPORTED_RECORD`，需用当前版本重新生成计划。
 
 独立备注、本人备注编辑及图片发布已在 Legacy 12.4.2 上实际核验。REST v1 暂不支持这些写入。`system capability` 给出操作级实现能力和限制，不能代表当前对象授权；未知权限如实报告 unknown。
 
@@ -306,7 +306,7 @@ composition -> typed services + operations registry
 
 根包只公开 `CommandResult`、`CommandError` 和版本；内部 adapter 不作为稳定 Python 兼容接口。
 
-业务枚举由所属资源模块管理，执行状态与恢复协议由 `platform/operations/models.py` 统一管理；数值限制使用具名常量。任务和工时的计划、前置条件与预期结果在服务内部保持明确类型，通过共享 `MutationWorkflow` 和 `MutationCoordinator` 执行。日报使用独立报告模型和 Decimal 工时；能力目录组合各模块的类型化声明并校验重复操作。Pydantic 负责输入及持久化边界校验，字典序列化集中在协议边界。
+业务枚举由所属资源模块管理，执行状态与恢复协议由 `platform/operations/models.py` 统一管理；数值限制使用具名常量。任务和工时的计划、前置条件与预期结果在服务内部保持明确类型，通过共享 `OperationPipeline` 和 `MutationCoordinator` 执行。日报使用独立报告模型和 Decimal 工时；能力目录组合各模块的类型化声明并校验重复操作。Pydantic 负责输入及持久化边界校验，字典序列化集中在协议边界。
 
 目录查询返回资源模型元组；身份、诊断、文件下载和 Raw 查询分别返回明确模型。操作记录使用 `JournalRecord`、`JournalStepRecord` 等结构，恢复文件先经过 Pydantic 校验；动态载荷限定为经过验证的 `JsonValue` / `JsonObject`。CLI 回调使用泛型及 `ParamSpec` 保留签名，响应边界统一序列化业务模型并保留原有可空字段。
 

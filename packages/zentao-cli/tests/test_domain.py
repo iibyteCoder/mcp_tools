@@ -208,22 +208,6 @@ def test_resolve_intent_rejects_irrelevant_duplicate_bug() -> None:
         )
 
 
-def test_apply_plan_requires_matching_confirmation() -> None:
-    with pytest.raises(CommandError) as raised:
-        build_resolve_plan(
-            ResolveIntent(
-                bug_id=70455,
-                mode=ResolveMode.APPLY,
-                resolution=Resolution.FIXED,
-                build="trunk",
-                confirm=70454,
-            )
-        )
-
-    assert raised.value.code == "CONFIRMATION_MISMATCH"
-    assert raised.value.details == {"expected": 70455, "received": 70454}
-
-
 def test_inspect_rejects_mutation_arguments() -> None:
     with pytest.raises(ValidationError):
         ResolveIntent(

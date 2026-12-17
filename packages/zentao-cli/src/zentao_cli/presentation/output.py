@@ -9,7 +9,7 @@ from typing import Any
 
 import click
 
-from zentao_cli.domain import CommandError, CommandResult
+from zentao_cli.domain import CommandResult
 from zentao_cli.security import sanitize_external, sanitize_text
 
 _renderers: dict[str, Callable[[Any], None]] = {}
@@ -47,20 +47,6 @@ def emit_result(result: CommandResult, *, json_mode: bool) -> None:
     _emit_human(result.command, sanitize_external(result.data))
 
 
-def emit_failure(
-    command: str,
-    error: CommandError,
-    *,
-    json_mode: bool,
-    profile: str | None = None,
-    backend: str | None = None,
-) -> None:
-    emit_result(
-        CommandResult.failure(command, error, profile=profile, backend=backend),
-        json_mode=json_mode,
-    )
-
-
 def _emit_human(command: str, data: Any) -> None:
     renderer = _renderers.get(command)
     if renderer is not None:
@@ -78,4 +64,4 @@ def _emit_human(command: str, data: Any) -> None:
         click.echo(str(data))
 
 
-__all__ = ["emit_failure", "emit_result", "register_renderer"]
+__all__ = ["emit_result", "register_renderer"]
