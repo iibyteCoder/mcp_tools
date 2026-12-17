@@ -8,9 +8,10 @@ silently passing on a stale literal.
 from __future__ import annotations
 
 import copy
+import json
 from collections.abc import Callable, Mapping
 from datetime import date
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, Final
@@ -22,7 +23,9 @@ import pytest
 from zentao_cli.adapters.legacy import LegacySessionBackend
 from zentao_cli.application.capabilities import capability_catalog
 from zentao_cli.bootstrap.work import create_work_services
-from zentao_cli.domain import CommandError
+from zentao_cli.domain import ApiError, CommandError
+from zentao_cli.domain.errors import ExitCode, VendorRejectedError
+from zentao_cli.modules.tasks.adapters import LegacyTaskAdapter
 from zentao_cli.modules.tasks.enums import (
     TaskActionField,
     TaskActionType,
@@ -46,7 +49,7 @@ from zentao_cli.modules.tasks.write_specs import (
     action_spec,
     patch_entries,
 )
-from zentao_cli.platform.operations.models import OperationError, OperationState
+from zentao_cli.platform.operations.models import OperationError, OperationState, StepState
 from zentao_cli.platform.operations.registry import OperationRegistry, OperationService
 from zentao_cli.platform.operations.store import OperationStore
 
@@ -65,6 +68,18 @@ _TASK_TEAM_KEY: Final = "team"
 _REMARK: Final = "完成备注"
 _EDIT_REMARK: Final = "编辑备注"
 
+# Local ZenTao 12.5.3 finish validation messages (module/task/lang/zh-cn.php).
+_VENDOR_ZERO_CONSUMED: Final = '"本次消耗"不能为0'
+_VENDOR_CONSUMED_NUMBER: Final = '"本次消耗"必须为数字'
+# 12.5.3 serves the nested failure as JSON text under a text/html content-type.
+_VENDOR_HTML_HEADERS: Final = {"content-type": "text/html; Language=UTF-8;charset=UTF-8"}
+
+
+def nested_failure(message: str) -> str:
+    """The 12.5.3 envelope: outer status=success, JSON-string data with result=fail."""
+    inner = json.dumps({"result": "fail", "message": [message]}, ensure_ascii=False)
+    return json.dumps({"status": "success", "data": inner}, ensure_ascii=False)
+
 
 class Vendor:
     """Minimal task endpoints: one view document and the two declared forms."""
@@ -75,11 +90,13 @@ class Vendor:
         status: TaskStatus = TaskStatus.DOING,
         team: tuple[str, ...] = (),
         parent: int = 0,
+        finish_rejection: str | None = None,
     ) -> None:
         self.requests: list[httpx.Request] = []
         self.posts: list[tuple[str, dict[str, str]]] = []
         self.timeout_posts = False
         self.ignore_posts = False
+        self.finish_rejection = finish_rejection
         done = status is TaskStatus.DONE
         self.task: dict[str, Any] = {
             _TASK_ID_KEY: str(TASK_ID),
@@ -121,6 +138,9 @@ class Vendor:
             }
             self.posts.append((request.url.path, form))
             if not self.ignore_posts:
+                rejection = self._finish_rejection(request.url.path, form)
+                if rejection is not None:
+                    return httpx.Response(200, text=rejection, headers=_VENDOR_HTML_HEADERS)
                 self._apply(request.url.path, form)
             if self.timeout_posts:
                 # The vendor applied the write; the response never made it back.
@@ -133,6 +153,25 @@ class Vendor:
                 _DOCUMENT_ACTIONS: copy.deepcopy(self.actions),
             },
         )
+
+    def _finish_rejection(self, path: str, form: Mapping[str, str]) -> str | None:
+        """Mirror local ZenTao 12.5.3's finish validation of ``currentConsumed``.
+
+        PHP ``empty("0")`` is true (rejected as zero) and a missing field fails
+        ``is_numeric``; ``"0.0"`` is the same numeric zero that passes.
+        """
+        if path != f"/{TaskWriteAction.FINISH.route(TASK_ID)}":
+            return None
+        if self.finish_rejection is not None:
+            return nested_failure(self.finish_rejection)
+        current = form.get(TaskVendorField.CURRENT_CONSUMED.value, "").strip()
+        try:
+            value = Decimal(current)
+        except InvalidOperation:
+            return nested_failure(_VENDOR_CONSUMED_NUMBER)
+        if value == ZERO_HOURS and current == "0":
+            return nested_failure(_VENDOR_ZERO_CONSUMED)
+        return None
 
     def _apply(self, path: str, form: Mapping[str, str]) -> None:
         if path == f"/{TaskWriteAction.FINISH.route(TASK_ID)}":
@@ -493,3 +532,158 @@ async def test_registered_handlers_cover_new_actions_and_keep_v1_journals(rig: A
     assert resumed["state"] == OperationState.VERIFIED
     assert resumed["plan"] == document
     assert len(vendor.posts) == 1
+
+
+@pytest.mark.parametrize("hours", [None, ZERO_HOURS])
+async def test_zero_hour_finish_is_verified_against_strict_1253_vendor(
+    rig: Any, hours: Decimal | None
+) -> None:
+    """12.5.3 rejects currentConsumed=0; zero hours must post the accepted zero form."""
+    services, ops, vendor = rig()
+    before_consumed = vendor.task[TaskVendorField.CONSUMED.value]
+    finished = date(2026, 12, 16)
+    plan = await services.task_writes.plan(
+        TASK_ID,
+        TaskWriteAction.FINISH,
+        TaskWritePatch(),
+        _REMARK,
+        finished_date=finished,
+        consumed_hours=hours,
+    )
+    result = await ops.apply(plan)
+
+    assert result["verified"] is True
+    assert result["outcome"] == TaskWriteOutcome.FINISHED
+    assert result["expected"]["consumed"] == before_consumed
+    assert result["expected"]["remaining"] == str(ZERO_HOURS)
+    assert len(vendor.posts) == 1
+    path, form = vendor.posts[0]
+    assert path == f"/{TaskWriteAction.FINISH.route(TASK_ID)}"
+    # Probe evidence/W10/probe-finish-zero.txt: 12.5.3 accepts the numeric zero
+    # "0.0" (empty("0") is true, empty("0.0") is false); consumed stays the total.
+    assert form[TaskVendorField.CURRENT_CONSUMED.value] == "0.0"
+    assert form[TaskVendorField.CONSUMED.value] == before_consumed
+    assert vendor.task[TaskVendorField.STATUS.value] == TaskStatus.DONE.value
+    assert vendor.task[TaskVendorField.CONSUMED.value] == before_consumed
+    assert vendor.task[TaskVendorField.LEFT.value] == str(ZERO_HOURS)
+    assert vendor.task[TaskVendorField.FINISHED_DATE.value].startswith(finished.isoformat())
+    finished_rows = [
+        row
+        for row in vendor.actions.values()
+        if row[TaskActionField.ACTION.value] == TaskActionType.FINISHED.value
+    ]
+    assert len(finished_rows) == 1
+    assert finished_rows[0][TaskActionField.COMMENT.value] == _REMARK
+    assert result["action_id"] == int(finished_rows[0][TaskActionField.ID.value])
+
+
+async def test_nested_vendor_failure_is_rejected_and_never_resent(rig: Any) -> None:
+    vendor = Vendor(finish_rejection="本次消耗不能为0")
+    services, ops, vendor = rig(vendor)
+    plan = await services.task_writes.plan(
+        TASK_ID,
+        TaskWriteAction.FINISH,
+        TaskWritePatch(),
+        _REMARK,
+        finished_date=date(2026, 12, 16),
+    )
+    operation_id = plan["operation_id"]
+
+    with pytest.raises(CommandError) as error:
+        await ops.apply(plan)
+
+    assert error.value.code == OperationError.API_ERROR
+    assert error.value.exit_code == ExitCode.API
+    assert "禅道拒绝本次写入" in error.value.message
+    assert "本次消耗不能为0" in error.value.message
+    assert error.value.details["operation_id"] == operation_id
+    assert error.value.details["error_type"] == "VendorRejectedError"
+    assert error.value.details["retry_safe"] is False
+    assert error.value.details["recovery"] == "plan"
+    # One POST; it is the last vendor request, so no read-back followed the refusal.
+    assert len(vendor.posts) == 1
+    assert vendor.requests[-1].method == "POST"
+    record = services.task_writes.store.read(operation_id)
+    assert record is not None
+    assert record["state"] == OperationState.REJECTED
+    assert record["steps"]["submit"]["state"] == StepState.REJECTED
+
+    for replay in (lambda: ops.apply(plan), lambda: ops.verify(operation_id)):
+        with pytest.raises(CommandError) as again:
+            await replay()
+        assert again.value.code == OperationError.PRECONDITION_FAILED
+        assert again.value.code != OperationError.OUTCOME_UNKNOWN
+        assert "已被禅道拒绝" in again.value.message
+        assert again.value.details["recovery"] == "plan"
+    assert len(vendor.posts) == 1
+    assert services.task_writes.store.read(operation_id) == record
+
+
+async def test_adapter_nested_json_failure_raises_vendor_rejected() -> None:
+    requests: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        return httpx.Response(
+            200,
+            text=nested_failure("本次消耗不能为0"),
+            headers=_VENDOR_HTML_HEADERS,
+        )
+
+    connection = Connection(handler)
+    adapter = LegacyTaskAdapter(connection)  # type: ignore[arg-type]
+    try:
+        with pytest.raises(VendorRejectedError) as error:
+            await adapter.post(f"task-finish-{TASK_ID}.json", {"consumed": "0.0"})
+        assert "本次消耗不能为0" in str(error.value)
+        assert len(requests) == 1
+    finally:
+        await connection.client.aclose()
+
+
+async def test_adapter_script_locator_is_not_a_vendor_rejection() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, text="<script>location='task-view-7.html'</script>")
+
+    connection = Connection(handler)
+    adapter = LegacyTaskAdapter(connection)  # type: ignore[arg-type]
+    try:
+        await adapter.post(f"task-finish-{TASK_ID}.json", {"consumed": "0.0"})
+    finally:
+        await connection.client.aclose()
+
+
+async def test_adapter_nested_success_result_is_not_a_rejection() -> None:
+    body = json.dumps(
+        {"status": "success", "data": json.dumps({"result": "success", "message": []})},
+        ensure_ascii=False,
+    )
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, text=body, headers=_VENDOR_HTML_HEADERS)
+
+    connection = Connection(handler)
+    adapter = LegacyTaskAdapter(connection)  # type: ignore[arg-type]
+    try:
+        await adapter.post(f"task-finish-{TASK_ID}.json", {"consumed": "0.5"})
+    finally:
+        await connection.client.aclose()
+
+
+async def test_adapter_top_level_failed_envelope_stays_api_error() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={"status": "failed", "reason": "服务器忙"},
+            headers={"content-type": "application/json"},
+        )
+
+    connection = Connection(handler)
+    adapter = LegacyTaskAdapter(connection)  # type: ignore[arg-type]
+    try:
+        with pytest.raises(ApiError) as error:
+            await adapter.post(f"task-finish-{TASK_ID}.json", {"consumed": "0.5"})
+        assert not isinstance(error.value, VendorRejectedError)
+        assert str(error.value) == "Vendor rejected mutation"
+    finally:
+        await connection.client.aclose()

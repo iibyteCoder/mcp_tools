@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Awaitable, Callable
 
 from zentao_cli.domain import CommandError
+from zentao_cli.domain.errors import ExitCode, VendorRejectedError
 from zentao_cli.domain.json import JsonObject
 from zentao_cli.platform.operations.models import (
     JournalRecord,
@@ -45,6 +46,21 @@ class MutationCoordinator:
         error_type = None
         try:
             await write()
+        except VendorRejectedError as error:
+            # An explicit vendor refusal is a definite outcome: no read-back and
+            # no resend. The journal keeps the rejection so ops verify agrees.
+            self._save(record, step, StepState.REJECTED)
+            raise CommandError(
+                OperationError.API_ERROR,
+                f"禅道拒绝本次写入：{error}",
+                exit_code=ExitCode.API,
+                details={
+                    "operation_id": record["operation_id"] if record else None,
+                    "error_type": type(error).__name__,
+                    "recovery": "plan",
+                    "retry_safe": False,
+                },
+            ) from None
         except Exception as error:
             # A malformed success response or HTTP 5xx is as uncertain as a timeout.
             error_type = type(error).__name__

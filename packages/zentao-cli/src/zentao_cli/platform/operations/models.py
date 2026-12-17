@@ -25,6 +25,7 @@ class StepState(StrEnum):
     PLANNED = "planned"
     SENDING = "sending"
     CONFIRMED = "confirmed"
+    REJECTED = "rejected"
     UNKNOWN = "unknown"
 
 

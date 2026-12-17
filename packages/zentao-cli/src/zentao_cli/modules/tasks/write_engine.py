@@ -239,7 +239,13 @@ class TaskWriteEngine:
             # submits the summed value while `currentConsumed` is UI-only, so the
             # absolute total (base + hours) is what must go on the wire.
             fields[TaskVendorField.CONSUMED.value] = hours_text(plan.before.task.consumed + hours)
-            fields[TaskVendorField.CURRENT_CONSUMED.value] = hours_text(hours)
+            # ZenTao 12.5.3 validates `currentConsumed` with PHP empty(): "0" is
+            # rejected ("本次消耗"不能为0) and an omitted field fails is_numeric.
+            # "0.0" is the same zero the vendor accepts; the consumed total above
+            # still keeps the pre-write value. Probe: evidence/W10/probe-finish-zero.txt.
+            fields[TaskVendorField.CURRENT_CONSUMED.value] = (
+                "0.0" if hours == ZERO_HOURS else hours_text(hours)
+            )
         return fields
 
     def _state_matches(self, plan: TaskWritePlan, after: TaskPrecondition) -> bool:

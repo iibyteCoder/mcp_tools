@@ -56,6 +56,8 @@ composition -> typed services + platform operations registry
 
 Bug assign 复用通用冻结变更工作流：计划固定服务器范围、当前操作账号、Bug 前置字段和稳定负责人账号；执行只提交 `assignedTo`，回读同时验证目标账号和非目标业务字段保持不变。Legacy 使用 `assignTo` 专用路由，REST v1 明确不可用。
 
+写入失败语义分三类：回读完整匹配才返回 `verified: true`；HTTP 200 外层 `status=success` 但 `data` 内层 `result=fail` 属厂商明确拒绝（例如 12.5.3 `finish` 的 `"本次消耗"不能为0`，零工时因此改以 `currentConsumed=0.0` 提交），抛出 `VendorRejectedError`，journal 状态与提交步骤记为 `rejected`，`ops apply`/`ops verify` 返回 `PRECONDITION_FAILED` 并提示重新生成计划，不调用回读、不自动重发；真超时后按回读认领，回读不匹配记 `WRITE_VERIFICATION_FAILED`，结果未知记 `WRITE_OUTCOME_UNKNOWN`，均不自动重发。
+
 ## 创建能力（3.2）
 
 `qa bug options` 只读，`qa bug create` 的计划与执行复用同一 `OperationPipeline`：`BugCreateService` 只声明业务意图、前置条件、单次发送与回读，写一次、记录状态和错误映射由管线统一负责；有图片时 `prepare` 走备注同款 `UploadStepRunner`，不存在第二套上传状态机。

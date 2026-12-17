@@ -147,6 +147,18 @@ class OperationPipeline:
     ) -> OperationOutcome:
         if record["state"] == OperationState.PLANNED:
             raise CommandError(OperationError.NOT_SUBMITTED, "该计划尚未提交")
+        if record["state"] == OperationState.REJECTED:
+            # The vendor refused the write; never read back over the rejection.
+            raise CommandError(
+                OperationError.PRECONDITION_FAILED,
+                "该计划已被禅道拒绝、未写入；请重新生成计划",
+                details={
+                    "operation_id": record["operation_id"],
+                    "state": OperationState.REJECTED,
+                    "recovery": "plan",
+                    "retry_safe": False,
+                },
+            )
         if StepKind.SUBMIT not in record["steps"] and not module.whole_state_readback:
             uploaded = record.get("uploaded", [])
             if uploaded:

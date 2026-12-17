@@ -130,6 +130,14 @@ class ApiError(ZentaoError):
     exit_code = ExitCode.API
 
 
+class VendorRejectedError(ApiError):
+    """The vendor explicitly refused the write in an HTTP 200 failure envelope.
+
+    A definite rejection, unlike a timeout: the operation is journaled as
+    rejected and must neither be verified as applied nor resent.
+    """
+
+
 class ExportError(ZentaoError):
     exit_code = ExitCode.EXPORT
 
@@ -144,5 +152,6 @@ __all__ = [
     "ExitCode",
     "ExportError",
     "SessionExpiredError",
+    "VendorRejectedError",
     "ZentaoError",
 ]

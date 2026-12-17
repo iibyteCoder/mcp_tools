@@ -5,23 +5,24 @@ Task edit and finish are full forms: preserve server defaults, reject
 multiple-person tasks and post exactly the declared field set.
 """
 
+import json
 from collections.abc import Mapping
-from typing import Final
+from typing import Final, cast
 
+import httpx
 from pydantic import JsonValue
 
 from zentao_cli.adapters.gateway import ZentaoGateway
 from zentao_cli.adapters.http import (
     CONTENT_TYPE_HEADER,
     FORM_CONTENT_TYPE,
-    JSON_MEDIA_TYPE,
-    decode_json,
     raise_http,
     utf8_form,
 )
 from zentao_cli.adapters.legacy import LegacySessionBackend
 from zentao_cli.adapters.ports import BackendPort
 from zentao_cli.domain import ApiError, BackendState, CommandError
+from zentao_cli.domain.errors import VendorRejectedError
 from zentao_cli.domain.json import JsonObject, parse_json_object
 from zentao_cli.platform.vendor import required_records
 
@@ -100,6 +101,54 @@ def form_fields(raw: JsonObject) -> dict[str, str]:
     return fields
 
 
+def _decode_vendor_body(response: httpx.Response) -> JsonValue | None:
+    """Decode a vendor POST body as JSON regardless of its content-type.
+
+    ZenTao 12.5.3 reports explicit business rejections as HTTP 200 JSON text
+    served with ``text/html``. Script locators are not JSON; returning ``None``
+    keeps their original read-back path.
+    """
+    try:
+        return cast(JsonValue, json.loads(response.content))
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        return None
+
+
+def _vendor_message(payload: Mapping[str, JsonValue]) -> str:
+    """The vendor's own failure text, joined verbatim when it is a list."""
+    raw = payload.get("message")
+    if raw is None:
+        raw = payload.get("reason")
+    if isinstance(raw, list):
+        parts = [str(item).strip() for item in raw]
+        return "；".join(part for part in parts if part)
+    if raw is None:
+        return ""
+    return str(raw).strip()
+
+
+def _raise_vendor_failure(payload: JsonValue | None) -> None:
+    """Raise when the vendor envelope itself says the mutation was refused.
+
+    The observed 12.5.3 shape is ``{"status": "success", "data": "<json>"}``
+    where the nested object carries ``result=fail`` and ``message``.
+    """
+    if not isinstance(payload, dict):
+        return
+    if payload.get("status") == "failed":
+        raise ApiError("Vendor rejected mutation")
+    data = payload.get("data")
+    if isinstance(data, str):
+        try:
+            data = cast(JsonValue, json.loads(data))
+        except json.JSONDecodeError:
+            return
+    if not isinstance(data, dict):
+        return
+    if data.get("result") in ("fail", "failed") or data.get("status") == "failed":
+        raise VendorRejectedError(_vendor_message(data) or "Vendor rejected mutation")
+
+
 class LegacyTaskAdapter:
     def __init__(self, connection: ZentaoGateway) -> None:
         self.connection = connection
@@ -137,12 +186,11 @@ class LegacyTaskAdapter:
                 headers={CONTENT_TYPE_HEADER: FORM_CONTENT_TYPE},
             )
             raise_http(response)
-            # Legacy recordEstimate/editEstimate return script locators. Never interpret
-            # them as success: service always reads authoritative records afterward.
-            if response.headers.get(CONTENT_TYPE_HEADER, "").startswith(JSON_MEDIA_TYPE):
-                result = decode_json(response)
-                if isinstance(result, dict) and result.get("status") == "failed":
-                    raise ApiError("Vendor rejected mutation")
+            # ZenTao 12.5.3 answers an explicit business rejection with HTTP 200,
+            # an outer status=success envelope and a JSON-string `data` carrying
+            # result=fail under a text/html content-type. Script locators are not
+            # JSON and keep their read-back path: never interpret them as success.
+            _raise_vendor_failure(_decode_vendor_body(response))
 
         await self.connection.write(send)
 
