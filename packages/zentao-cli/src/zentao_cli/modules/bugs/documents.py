@@ -4,29 +4,10 @@ from __future__ import annotations
 
 from jinja2 import Environment, PackageLoader, StrictUndefined
 
-from zentao_cli.modules.bugs.adapters.detail import RESOLUTION_LABELS
 from zentao_cli.modules.bugs.enums import BugExportDocument
+from zentao_cli.modules.bugs.labels import FIELD_LABELS, RESOLUTION_LABELS
 from zentao_cli.modules.bugs.models import BugAction, BugDetail
 from zentao_cli.modules.catalog.models import EntityReference, PersonReference
-
-FIELD_LABELS = {
-    "assignedTo": "指派给",
-    "status": "状态",
-    "resolution": "解决方案",
-    "resolvedBy": "解决者",
-    "resolvedDate": "解决时间",
-    "resolvedBuild": "解决版本",
-    "openedBuild": "发现版本",
-    "activatedDate": "激活时间",
-    "activatedCount": "激活次数",
-    "closedBy": "关闭者",
-    "closedDate": "关闭时间",
-    "confirmed": "已确认",
-    "testtask": "测试单",
-    "title": "Bug 名称",
-    "pri": "优先级",
-    "severity": "严重程度",
-}
 
 
 def _person(person: PersonReference | None) -> str:
@@ -109,7 +90,7 @@ def _action(action: BugAction) -> str:
 
 
 _ENVIRONMENT = Environment(
-    loader=PackageLoader("zentao_cli", "templates"),
+    loader=PackageLoader("zentao_cli.modules.bugs", "templates"),
     autoescape=False,  # 输出目标是 Markdown，动态表格值由 cell 过滤器处理。
     undefined=StrictUndefined,
     keep_trailing_newline=True,

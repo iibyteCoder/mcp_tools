@@ -12,46 +12,16 @@ from zentao_cli.modules.bugs.adapters.content import (
     html_to_text,
     image_file_ids,
 )
-from zentao_cli.modules.bugs.enums import BugActionType
+from zentao_cli.modules.bugs.labels import ACTION_LABELS, RESOLUTION_LABELS, STATUS_LABELS
 from zentao_cli.modules.bugs.models import (
     AttachmentReference,
     BugAction,
     BugContext,
     BugDetail,
     BugLifecycle,
-    BugStatus,
     HistoryChange,
 )
-from zentao_cli.modules.bugs.resolution_models import Resolution
 from zentao_cli.modules.catalog.models import EntityReference, PersonReference
-
-ACTION_LABELS: dict[str, str] = {
-    BugActionType.OPENED: "创建",
-    BugActionType.EDITED: "编辑",
-    BugActionType.ASSIGNED: "指派",
-    BugActionType.RESOLVED: "解决",
-    BugActionType.CLOSED: "关闭",
-    BugActionType.ACTIVATED: "激活",
-    BugActionType.COMMENTED: "评论",
-    BugActionType.UNLINKED_FROM_BUILD: "从版本移除",
-    BugActionType.LINKED_TO_BUILD: "关联版本",
-}
-
-RESOLUTION_LABELS: dict[str, str] = {
-    Resolution.FIXED: "已修复",
-    Resolution.BY_DESIGN: "设计如此",
-    Resolution.DUPLICATE: "重复 Bug",
-    Resolution.EXTERNAL: "外部原因",
-    Resolution.POSTPONED: "延期处理",
-    Resolution.WILL_NOT_FIX: "不予解决",
-    Resolution.NOT_REPRO: "无法重现",
-}
-
-STATUS_LABELS: dict[str, str] = {
-    BugStatus.ACTIVE: "激活",
-    BugStatus.RESOLVED: "已解决",
-    BugStatus.CLOSED: "已关闭",
-}
 
 
 def _records(value: Any) -> tuple[Mapping[str, Any], ...]:
@@ -286,4 +256,4 @@ def build_bug_detail(data: Mapping[str, Any]) -> BugDetail:
     )
 
 
-__all__ = ["ACTION_LABELS", "RESOLUTION_LABELS", "build_bug_detail"]
+__all__ = ["build_bug_detail"]

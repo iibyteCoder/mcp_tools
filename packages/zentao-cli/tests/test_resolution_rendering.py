@@ -1,8 +1,8 @@
-from zentao_cli.modules.bugs.adapters.detail import RESOLUTION_LABELS
+from zentao_cli.modules.bugs.documents import _action
+from zentao_cli.modules.bugs.labels import RESOLUTION_LABELS
 from zentao_cli.modules.bugs.models import BugAction
 from zentao_cli.modules.bugs.rendering import render_resolution, render_view
 from zentao_cli.modules.bugs.resolution_models import Resolution
-from zentao_cli.rendering.bugs import _action
 
 
 def test_resolution_labels_cover_every_enum_member() -> None:

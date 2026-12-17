@@ -11,6 +11,7 @@ from zentao_cli.adapters.files import replace_with_retry
 from zentao_cli.domain import DownloadResult, Profile
 from zentao_cli.domain.access import BackendName
 from zentao_cli.modules.bugs.constants import EXPORT_ATTACHMENT_ATTEMPTS
+from zentao_cli.modules.bugs.documents import render_bug_documents
 from zentao_cli.modules.bugs.enums import (
     BugExportArtifactSuffix,
     BugExportDirectory,
@@ -27,7 +28,6 @@ from zentao_cli.modules.bugs.evidence_models import (
 )
 from zentao_cli.modules.bugs.export_transaction import ExportTransaction
 from zentao_cli.modules.bugs.models import BugDetail
-from zentao_cli.rendering.bugs import render_bug_documents
 from zentao_cli.security import sanitize_external, sanitize_text
 
 

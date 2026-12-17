@@ -27,6 +27,7 @@ from zentao_cli.domain import ApiError, ConfigurationError, ExportError, Profile
 from zentao_cli.modules.bugs.adapters import BugGateway
 from zentao_cli.modules.bugs.adapters.content import file_references, html_to_markdown
 from zentao_cli.modules.bugs.adapters.detail import build_bug_detail
+from zentao_cli.modules.bugs.documents import render_bug_documents
 from zentao_cli.modules.bugs.evidence import export_bug, export_bugs
 from zentao_cli.modules.bugs.models import BugQuery, BugScope, BugStatus
 from zentao_cli.modules.bugs.service import BugQueryService
@@ -34,7 +35,6 @@ from zentao_cli.modules.catalog.adapters import CatalogGateway
 from zentao_cli.modules.catalog.builds import BuildQuery
 from zentao_cli.platform.services import RawService
 from zentao_cli.presentation import cli
-from zentao_cli.rendering.bugs import render_bug_documents
 
 
 def _envelope(data: dict[str, Any]) -> httpx.Response:
