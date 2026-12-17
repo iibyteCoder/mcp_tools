@@ -24,7 +24,6 @@ from zentao_cli.modules.bugs.ports import BugWritePort
 from zentao_cli.platform.digests import content_digest
 from zentao_cli.platform.operations.models import (
     JournalRecord,
-    OperationError,
     require_current_schema,
 )
 from zentao_cli.platform.operations.store import OperationStore
@@ -56,7 +55,7 @@ class CommentWorkflow:
     def _supported(self) -> None:
         if self.gateway.backend_name != BackendName.LEGACY:
             raise CommandError(
-                OperationError.CAPABILITY_UNAVAILABLE, "当前后端不支持独立备注和图片证据"
+                ErrorCode.CAPABILITY_UNAVAILABLE, "当前后端不支持独立备注和图片证据"
             )
 
     async def actor(self) -> str:
@@ -141,9 +140,9 @@ class CommentWorkflow:
     async def precondition(self, plan: CommentPlan) -> None:
         current = await self.gateway.bug(plan.bug_id)
         if business_fields(current) != plan.before_fields:
-            raise CommandError(OperationError.PLAN_STALE, "Bug 业务字段已变化，请重新生成计划")
+            raise CommandError(ErrorCode.PLAN_STALE, "Bug 业务字段已变化，请重新生成计划")
         if permission_denied(current.raw.get(BugVendorField.CAN_EDIT.value)):
-            raise CommandError(OperationError.PERMISSION_DENIED, "当前账号没有备注权限")
+            raise CommandError(ErrorCode.PERMISSION_DENIED, "当前账号没有备注权限")
         if plan.edit_action is not None:
             target = next((a for a in current.actions if a.id == plan.edit_action), None)
             if (
@@ -152,7 +151,7 @@ class CommentWorkflow:
                 or target.action.casefold() != BugActionType.COMMENTED
                 or content_digest(target.comment_html) != plan.before_comment_digest
             ):
-                raise CommandError(OperationError.PLAN_STALE, "待编辑的备注已变化或不属于当前账号")
+                raise CommandError(ErrorCode.PLAN_STALE, "待编辑的备注已变化或不属于当前账号")
 
     async def prepare(self, plan: CommentPlan, record: JournalRecord) -> None:
         # Freeze all bytes before the first remote side effect.
@@ -170,7 +169,7 @@ class CommentWorkflow:
     async def send(self, plan: CommentPlan, record: JournalRecord) -> None:
         uid = self._album_uid
         if uid is None:
-            raise CommandError(OperationError.INVALID_RECORD, "缺少本次上传会话，不能提交备注")
+            raise CommandError(ErrorCode.INVALID_RECORD, "缺少本次上传会话，不能提交备注")
         images = tuple(item["id"] for item in record["uploaded"])
         if plan.edit_action is not None:
             await self.gateway.edit_comment(plan.edit_action, plan.body, uid, images)
@@ -250,7 +249,7 @@ class CommentWorkflow:
     def _record(self, target: JournalRecord | str) -> JournalRecord:
         record = self.store.read(target) if isinstance(target, str) else target
         if record is None or record["operation"] not in self.operation:
-            raise CommandError(OperationError.NOT_FOUND, "未找到当前范围内的备注操作")
+            raise CommandError(ErrorCode.NOT_FOUND, "未找到当前范围内的备注操作")
         return record
 
 

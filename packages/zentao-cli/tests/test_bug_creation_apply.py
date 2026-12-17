@@ -10,6 +10,7 @@ import pytest
 from click.testing import CliRunner
 
 from zentao_cli.domain import CommandError, IdentitySummary
+from zentao_cli.domain.errors import ErrorCode
 from zentao_cli.modules.bugs.adapters.detail import build_bug_detail
 from zentao_cli.modules.bugs.creation import BugCreateService
 from zentao_cli.modules.bugs.creation_models import (
@@ -20,7 +21,6 @@ from zentao_cli.modules.bugs.creation_models import (
 )
 from zentao_cli.modules.bugs.models import BugSummary
 from zentao_cli.modules.catalog.models import PersonReference
-from zentao_cli.platform.operations.models import OperationError
 from zentao_cli.platform.operations.store import OperationStore
 from zentao_cli.presentation.cli import cli
 
@@ -194,7 +194,7 @@ async def test_timeout_with_two_candidates_is_unknown_and_never_resends(tmp_path
 
     with pytest.raises(CommandError) as error:
         await flow.apply(plan)
-    assert error.value.code == OperationError.OUTCOME_UNKNOWN
+    assert error.value.code == ErrorCode.OUTCOME_UNKNOWN
     assert gateway.writes == 1
 
     with pytest.raises(CommandError):

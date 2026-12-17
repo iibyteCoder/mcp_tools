@@ -6,13 +6,14 @@ network port is a local double.
 
 from __future__ import annotations
 
+from copy import deepcopy
 from typing import Any
 from uuid import uuid4
 
 import pytest
-from pydantic import ValidationError
 
 from zentao_cli.domain import BackendCapabilities, CommandError, IdentitySummary
+from zentao_cli.domain.errors import ErrorCode
 from zentao_cli.modules.bugs.adapters.detail import build_bug_detail
 from zentao_cli.modules.bugs.comments import CommentWorkflow
 from zentao_cli.modules.bugs.creation import BugCreateService
@@ -28,12 +29,12 @@ from zentao_cli.modules.bugs.resolution_models import (
     Resolution,
     ResolveIntent,
     ResolveMode,
+    ResolvePlan,
 )
 from zentao_cli.modules.catalog.models import PersonReference
 from zentao_cli.platform.digests import content_digest
 from zentao_cli.platform.operations.models import (
     JournalRecord,
-    OperationError,
     OperationState,
     StepState,
     require_current_schema,
@@ -191,6 +192,27 @@ class ResolutionGateway:
         raise AssertionError("旧记录守卫必须在任何写入之前运行")
 
 
+class ResolvedResolutionGateway(ResolutionGateway):
+    """After the write: the Bug is resolved and carries one new history row."""
+
+    async def bug(self, bug_id: int) -> Any:
+        self.reads += 1
+        return build_bug_detail(
+            {
+                "bug": {
+                    "id": bug_id,
+                    "title": "Bug",
+                    "status": "resolved",
+                    "resolution": "fixed",
+                    "resolvedBuild": "trunk",
+                },
+                "actions": {
+                    "91": {"id": 91, "actor": "alice", "action": "resolved", "comment": "修复"}
+                },
+            }
+        )
+
+
 def draft() -> BugCreateDraft:
     return BugCreateDraft(
         product_id=PRODUCT_ID,
@@ -323,7 +345,7 @@ def test_shared_guard_rejects_a_plan_without_schema_version() -> None:
     with pytest.raises(CommandError) as raised:
         require_current_schema(record)
 
-    assert raised.value.code == OperationError.UNSUPPORTED_RECORD
+    assert raised.value.code == ErrorCode.UNSUPPORTED_RECORD
     assert raised.value.details == {"operation_id": record["operation_id"]}
 
 
@@ -343,7 +365,7 @@ async def test_creation_legacy_record_is_unsupported_before_any_read(tmp_path, a
     with pytest.raises(CommandError) as raised:
         await getattr(flow, action)(record)
 
-    assert raised.value.code == OperationError.UNSUPPORTED_RECORD
+    assert raised.value.code == ErrorCode.UNSUPPORTED_RECORD
     assert gateway.scans == scans_before
     assert gateway.reads == []
 
@@ -364,7 +386,7 @@ async def test_comment_legacy_record_is_unsupported_before_any_read(tmp_path, ac
     with pytest.raises(CommandError) as raised:
         await getattr(flow, action)(record)
 
-    assert raised.value.code == OperationError.UNSUPPORTED_RECORD
+    assert raised.value.code == ErrorCode.UNSUPPORTED_RECORD
     assert gateway.reads == reads_before
     assert gateway.writes == 0
 
@@ -393,33 +415,22 @@ async def test_resolution_legacy_record_is_unsupported_before_any_read(tmp_path,
     with pytest.raises(CommandError) as raised:
         await getattr(handler, action)(record)
 
-    assert raised.value.code == OperationError.UNSUPPORTED_RECORD
+    assert raised.value.code == ErrorCode.UNSUPPORTED_RECORD
     assert gateway.reads == reads_before
     assert gateway.writes == 0
 
 
-# --- judge 4: the retained resolve keys stay readable, `apply` is gone ---
+# --- judge 4: the removed resolve keys are ignored, `apply` is gone ---
 
 
 def test_resolve_mode_no_longer_offers_apply() -> None:
     assert {item.value for item in ResolveMode} == {"inspect", "plan"}
 
 
-def test_confirm_is_only_a_legacy_read_compatibility_field() -> None:
-    with pytest.raises(ValidationError):
-        ResolveIntent(
-            bug_id=7,
-            mode=ResolveMode.PLAN,
-            resolution=Resolution.BY_DESIGN,
-            confirm=7,
-        )
-
-
 @pytest.mark.asyncio
-async def test_frozen_resolve_plan_keeps_legacy_keys_readable(tmp_path) -> None:
+async def test_legacy_resolve_document_with_removed_keys_stays_readable(tmp_path) -> None:
     store = OperationStore(tmp_path, SCOPE)
-    handler = BugResolutionService(ResolutionGateway(), store)
-    document = await handler.plan(
+    document = await BugResolutionService(ResolutionGateway(), store).plan(
         ResolveIntent(
             bug_id=7,
             mode=ResolveMode.PLAN,
@@ -429,11 +440,35 @@ async def test_frozen_resolve_plan_keeps_legacy_keys_readable(tmp_path) -> None:
         )
     )
 
-    # The probe found these two keys in all 525 local resolve plans: keep writing
-    # them so old and new records share one readable shape.
-    assert document["intent"]["confirm"] is None
-    assert document["plan"]["confirmation_required"] is False
-    frozen = FrozenResolution.model_validate(document)
-    assert frozen.intent.confirm is None
-    assert frozen.plan.confirmation_required is False
-    assert frozen.schema_version == "zentao-cli.resolve-plan/v1"
+    # New plans no longer carry the two retired compatibility keys.
+    assert "confirm" not in document["intent"]
+    assert "confirmation_required" not in document["plan"]
+    assert "confirm" not in ResolveIntent.model_fields
+    assert "confirmation_required" not in ResolvePlan.model_fields
+
+    # All 525 local pre-cleanup resolve journals carry both keys. A synthetic
+    # old-shape document (same content plus both keys) still parses; unknown
+    # keys are ignored, never re-emitted.
+    legacy = deepcopy(document)
+    legacy["intent"]["confirm"] = None
+    legacy["plan"]["confirmation_required"] = False
+    frozen = FrozenResolution.model_validate(legacy)
+    assert frozen.intent.mode is ResolveMode.PLAN
+    assert frozen.plan.payload["resolvedBuild"] == "trunk"
+    assert frozen.model_dump(mode="json") == document
+    assert "confirm" not in frozen.intent.model_dump(mode="json")
+    assert "confirmation_required" not in frozen.plan.model_dump(mode="json")
+
+    # An old-shape journal in the unknown state still verifies read-only.
+    legacy_store = OperationStore(tmp_path / "legacy", SCOPE)
+    record = legacy_store.create(str(legacy["operation_id"]), "bug.resolve", legacy)
+    record["state"] = "unknown"
+    record["steps"] = {"submit": {"state": "unknown"}}
+    legacy_store.save(record)
+    gateway = ResolvedResolutionGateway()
+    result = await BugResolutionService(gateway, legacy_store).verify(record)
+    assert result["verified"] is True
+    assert result["bug_id"] == 7
+    assert result["action_id"] == 91
+    assert gateway.writes == 0
+    assert gateway.reads == 1

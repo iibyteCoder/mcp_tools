@@ -16,6 +16,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, Final
 from urllib.parse import parse_qs
+from uuid import uuid4
 
 import httpx
 import pytest
@@ -24,7 +25,7 @@ from zentao_cli.adapters.legacy import LegacySessionBackend
 from zentao_cli.application.capabilities import capability_catalog
 from zentao_cli.bootstrap.work import create_work_services
 from zentao_cli.domain import ApiError, CommandError
-from zentao_cli.domain.errors import ExitCode, VendorRejectedError
+from zentao_cli.domain.errors import ErrorCode, ExitCode, VendorRejectedError
 from zentao_cli.modules.tasks.adapters import LegacyTaskAdapter
 from zentao_cli.modules.tasks.enums import (
     TaskActionField,
@@ -36,7 +37,6 @@ from zentao_cli.modules.tasks.enums import (
     TaskWriteAction,
     TaskWriteOutcome,
 )
-from zentao_cli.modules.tasks.models import TaskEdit
 from zentao_cli.modules.tasks.write_models import (
     DATE_FORMAT,
     EMPTY_DATE,
@@ -49,7 +49,7 @@ from zentao_cli.modules.tasks.write_specs import (
     action_spec,
     patch_entries,
 )
-from zentao_cli.platform.operations.models import OperationError, OperationState, StepState
+from zentao_cli.platform.operations.models import OperationState, StepState
 from zentao_cli.platform.operations.registry import OperationRegistry, OperationService
 from zentao_cli.platform.operations.store import OperationStore
 
@@ -365,7 +365,7 @@ async def test_finish_posting_stale_consumed_is_a_verification_failure(
     with pytest.raises(CommandError) as error:
         await ops.apply(plan)
 
-    assert error.value.code == OperationError.VERIFICATION_FAILED
+    assert error.value.code == ErrorCode.VERIFICATION_FAILED
     assert len(vendor.posts) == 1
     path, form = vendor.posts[0]
     assert path == f"/{TaskWriteAction.FINISH.route(TASK_ID)}"
@@ -406,7 +406,7 @@ async def test_precondition_drift_rejected_before_any_post(rig: Any) -> None:
 
     with pytest.raises(CommandError) as error:
         await ops.apply(plan)
-    assert error.value.code == OperationError.PLAN_STALE
+    assert error.value.code == ErrorCode.PLAN_STALE
     assert vendor.posts == []
 
 
@@ -423,7 +423,7 @@ async def test_readback_mismatch_is_a_verification_failure(rig: Any) -> None:
 
     with pytest.raises(CommandError) as error:
         await ops.apply(plan)
-    assert error.value.code == OperationError.VERIFICATION_FAILED
+    assert error.value.code == ErrorCode.VERIFICATION_FAILED
     assert len(vendor.posts) == 1
 
 
@@ -517,21 +517,62 @@ async def test_finish_rejects_foreign_fields_and_missing_remark(
     assert vendor.requests == []
 
 
-async def test_registered_handlers_cover_new_actions_and_keep_v1_journals(rig: Any) -> None:
+def legacy_task_plan() -> dict[str, Any]:
+    """Synthetic zentao-cli.task-plan/v1 document: the retired v1 edit plan shape."""
+
+    return {
+        "schema_version": "zentao-cli.task-plan/v1",
+        "operation": TaskOperation.EDIT,
+        "operation_id": str(uuid4()),
+        "scope": "scope",
+        "actor": ACCOUNT,
+        "target_id": TASK_ID,
+        "before": {
+            "task": {
+                "id": TASK_ID,
+                "project_id": PROJECT_ID,
+                "name": "旧任务标题",
+                "status": "doing",
+            },
+            "form": {},
+            "multiple": False,
+            "actions": [],
+        },
+        "payload": {
+            "name": "旧计划改名",
+            "assigned_to": None,
+            "remaining": None,
+            "description": None,
+        },
+        "effects": {"expected_status": None, "expected_remaining": "4"},
+    }
+
+
+async def test_registered_handlers_cover_new_actions_and_reject_v1_journals(rig: Any) -> None:
     services, ops, vendor = rig()
     assert set(services.task_writes.operation) == {TaskOperation.EDIT, TaskOperation.FINISH}
     assert TaskOperation.FINISH in {item.operation for item in capability_catalog()}
 
-    document = await services.tasks.plan(TASK_ID, TaskEdit(name="旧计划改名"))
-    identifier = document["operation_id"]
-    with pytest.raises(CommandError) as error:
-        await ops.verify(identifier)
-    assert error.value.code == OperationError.NOT_SUBMITTED
+    legacy = legacy_task_plan()
+    identifier = legacy["operation_id"]
+    with pytest.raises(CommandError) as rejected:
+        await ops.apply(legacy)
+    assert rejected.value.code == ErrorCode.UNSUPPORTED_RECORD
+    assert rejected.value.details == {"operation_id": identifier}
+    assert vendor.requests == []
 
-    resumed = await ops.resume(identifier)
-    assert resumed["state"] == OperationState.VERIFIED
-    assert resumed["plan"] == document
-    assert len(vendor.posts) == 1
+    store = services.task_writes.store
+    record = store.create(identifier, TaskOperation.EDIT, legacy)
+    record["state"] = OperationState.UNKNOWN
+    record["steps"] = {"submit": {"state": StepState.UNKNOWN}}
+    store.save(record)
+    for replay in (lambda: ops.verify(identifier), lambda: ops.resume(identifier)):
+        with pytest.raises(CommandError) as rejected:
+            await replay()
+        assert rejected.value.code == ErrorCode.UNSUPPORTED_RECORD
+        assert rejected.value.details == {"operation_id": identifier}
+    assert vendor.requests == []
+    assert vendor.posts == []
 
 
 @pytest.mark.parametrize("hours", [None, ZERO_HOURS])
@@ -592,7 +633,7 @@ async def test_nested_vendor_failure_is_rejected_and_never_resent(rig: Any) -> N
     with pytest.raises(CommandError) as error:
         await ops.apply(plan)
 
-    assert error.value.code == OperationError.API_ERROR
+    assert error.value.code == ErrorCode.API_ERROR
     assert error.value.exit_code == ExitCode.API
     assert "禅道拒绝本次写入" in error.value.message
     assert "本次消耗不能为0" in error.value.message
@@ -611,8 +652,8 @@ async def test_nested_vendor_failure_is_rejected_and_never_resent(rig: Any) -> N
     for replay in (lambda: ops.apply(plan), lambda: ops.verify(operation_id)):
         with pytest.raises(CommandError) as again:
             await replay()
-        assert again.value.code == OperationError.PRECONDITION_FAILED
-        assert again.value.code != OperationError.OUTCOME_UNKNOWN
+        assert again.value.code == ErrorCode.PRECONDITION_FAILED
+        assert again.value.code != ErrorCode.OUTCOME_UNKNOWN
         assert "已被禅道拒绝" in again.value.message
         assert again.value.details["recovery"] == "plan"
     assert len(vendor.posts) == 1

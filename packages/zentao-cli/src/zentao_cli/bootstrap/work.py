@@ -24,8 +24,7 @@ class WorkServices:
     daily: DailyService
 
     def register_operations(self, registry: OperationRegistry) -> None:
-        # The write engine owns both declared actions; the v1 service stays as the
-        # compatibility handler for journals frozen with the task-plan/v1 schema.
+        # The write engine owns both declared task write actions; TaskService is read-only.
         for operation in self.task_writes.operation:
             registry.register(operation, self.task_writes)
         for service in (self.efforts, self.effort_edits):
@@ -40,8 +39,8 @@ def create_work_services(
 ) -> WorkServices:
     tasks = LegacyTaskAdapter(connection)
     efforts = LegacyEffortAdapter(tasks)
-    task_service = TaskService(tasks, operation_store, catalog)
-    task_writes = TaskWriteEngine(tasks, operation_store, legacy=task_service)
+    task_service = TaskService(tasks, catalog)
+    task_writes = TaskWriteEngine(tasks, operation_store)
     effort_service = EffortService(tasks, efforts, operation_store)
     edit_service = EffortService(tasks, efforts, operation_store, EffortOperation.EDIT_OWN)
     return WorkServices(

@@ -47,12 +47,6 @@ class PlanIdentity(BaseModel):
     scope: str = Field(min_length=1)
 
 
-# Compatibility re-export: the operation lifecycle codes now have their single
-# definition in zentao_cli.domain.errors.ErrorCode. Kept for one release so
-# existing imports keep resolving to the same objects.
-OperationError = ErrorCode
-
-
 class JournalStepRecord(TypedDict):
     state: StepState
     result: NotRequired[JsonObject | None]
@@ -107,7 +101,7 @@ def require_current_schema(record: JournalRecord) -> None:
 
     if "schema_version" not in record["plan"]:
         raise CommandError(
-            OperationError.UNSUPPORTED_RECORD,
+            ErrorCode.UNSUPPORTED_RECORD,
             "旧版操作记录不支持核验，请用当前版本重新生成计划",
             details={"operation_id": record["operation_id"]},
         )

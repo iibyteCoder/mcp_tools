@@ -17,7 +17,7 @@ from urllib.parse import parse_qs, urlsplit
 import httpx
 import pytest
 
-from zentao_cli.adapters.authentication import KeyringSessionVault, StoredSession
+from zentao_cli.adapters.authentication import FileSessionVault, StoredSession
 from zentao_cli.adapters.config import CredentialSource, ResolvedCredential
 from zentao_cli.adapters.gateway import ZentaoGateway
 from zentao_cli.composition import access_service
@@ -164,7 +164,7 @@ def test_session_lock_filename_contains_only_an_opaque_fingerprint(
     monkeypatch.setenv("ZENTAO_CONFIG_DIR", str(tmp_path / "config"))
     profile = Profile(base_url="http://127.0.0.1/zentao", account="tester", backend="legacy")
 
-    with KeyringSessionVault().locked(profile, "legacy"):
+    with FileSessionVault().locked(profile, "legacy"):
         lock_names = [path.name for path in (tmp_path / "config" / "locks").iterdir()]
 
     assert len(lock_names) == 1

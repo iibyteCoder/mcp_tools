@@ -11,10 +11,10 @@ from collections.abc import Awaitable, Callable, Sequence
 from uuid import uuid4
 
 from zentao_cli.domain import CommandError
+from zentao_cli.domain.errors import ErrorCode
 from zentao_cli.domain.json import JsonObject, parse_json_object
 from zentao_cli.platform.operations.models import (
     JournalRecord,
-    OperationError,
     OperationState,
     StepKind,
     StepState,
@@ -57,9 +57,9 @@ class UploadStepRunner:
                 record["steps"][step] = {"state": StepState.UNKNOWN}
                 self.store.save(record)
                 raise CommandError(
-                    OperationError.WRITE_PARTIALLY_APPLIED
+                    ErrorCode.WRITE_PARTIALLY_APPLIED
                     if uploaded_files
-                    else OperationError.OUTCOME_UNKNOWN,
+                    else ErrorCode.OUTCOME_UNKNOWN,
                     "图片上传未完整确认；未提交备注，不能自动重传",
                     details={
                         "operation_id": record["operation_id"],

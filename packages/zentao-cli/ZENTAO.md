@@ -17,14 +17,14 @@ composition -> typed services + platform operations registry
 - `composition.py` 组装类型化服务容器，presentation 通过 `bugs`、`catalog`、`files`、`raw`、`ops` 等具名服务调用业务能力。Bug 与目录的用例和 adapter 分属 `modules/bugs`、`modules/catalog`，不再通过单一应用 Facade 路由所有资源。
 - 共享 backend 接口仅包含身份、文件和 raw。业务模块定义自己的 `BugPort`、`CatalogPort`、`TaskPort`、`EffortPort`，新增资源不修改共享 backend 接口。
 - `LegacySessionBackend` 和 `RestV1Backend` 管理身份及传输；业务 Legacy/REST 适配器归模块所有，通过窄传输接口调用。测试以受控 HTTP 或业务 port 替代外部禅道。
-- `AuthenticationCoordinator` 是唯一认证策略入口；Session vault 只负责 Keyring 持久化和 profile 指纹级跨进程锁，业务命令不感知缓存。
+- `AuthenticationCoordinator` 是唯一认证策略入口；Session vault 只负责文件缓存持久化和 profile 指纹级跨进程锁，业务命令不感知缓存。
 - 厂商业务 JSON 只在各模块 adapter 中解释；Bug 的 detail/content 位于 `modules/bugs/adapters/`。领域模型保存稳定投影和明确的 raw 源事实。
 - response/error/stream、递归安全外送和原子文件提交各只有一个实现来源；不保留 v1 转换或兼容层。
 
 ## Legacy 12.4.2 路由
 
 - 冷认证：`api-getsessionid.json` + `user-login.json` + 只读 `my-profile.json` 验证
-- Session 复用：从 Keyring 恢复后只读请求 `my-profile.json` 验证；失败时清除缓存并最多冷认证一次
+- Session 复用：从用户目录文件缓存恢复后只读请求 `my-profile.json` 验证；失败时清除缓存并最多冷认证一次
 - 身份：`my-profile.json`
 - 项目/产品：`project-all.json` / `product-all.json`
 - 项目/产品版本：`project-build-{id}.json` / `build-browse-{id}-all-all.json`
@@ -48,7 +48,7 @@ composition -> typed services + platform operations registry
 
 `platform/operations/` 提供记录存储、显式操作注册、发送前记录和核验调度。Bug 的 `comments.py`、`resolution.py`、`operations.py` 及任务/工时服务提供业务特有的验证。`OperationStore` 保存带摘要的计划和步骤状态，以进程锁防止同一操作竞争。计划模型归业务模块，`application/capabilities.py` 组合模块离线能力声明，服务器支持与对象权限保持 unknown 直到取得证据。
 
-新模块通过 `OperationRegistry.register(operation, handler)` 接入 `ops apply/verify/resume`，无需修改中央操作分支。处理器实现 apply、verify、resume；尚未提交的计划不能核验为成功，已尝试但结果未知的写入只能回读。旧版操作记录仍可用 `ops show` 查看，但不再核验：缺少当前 `schema_version` 的解决记录在 verify/resume 时返回 `UNSUPPORTED_RECORD`，需用当前版本重新生成计划。
+新模块通过 `OperationRegistry.register(operation, handler)` 接入 `ops apply/verify/resume`，无需修改中央操作分支。处理器实现 apply、verify、resume；尚未提交的计划不能核验为成功，已尝试但结果未知的写入只能回读。旧版操作记录仍可用 `ops show` 查看，但不再核验：缺少当前 `schema_version` 的解决/创建记录，以及旧 `zentao-cli.task-plan/v1` 任务计划，在 verify/resume 时返回 `UNSUPPORTED_RECORD`，需用当前版本重新生成计划。
 
 新增操作应提供类型化意图、前置条件、精确 adapter 方法、后置验证、能力说明和恢复限制；复用协调模块，不能复制认证/回读流程或增加通用可执行 payload。
 
@@ -125,7 +125,7 @@ GET before
 ## 安全边界
 
 - 密码只从 Keyring 或 `ZENTAO_PASSWORD` 取得。
-- Legacy Session 只存入 Keyring，最长 8 小时，按规范化服务器、账号和后端的不可逆指纹隔离；锁文件名只含指纹。
+- Legacy Session 只存入用户目录下的 `sessions/*.json` 文件缓存（不写 Keyring），最长 8 小时，按规范化服务器、账号和后端的不可逆指纹隔离；锁文件名只含指纹。旧 keyring 会话条目不再读取或删除，需重新登录一次。
 - 每个进程复用 Session 前必须只读验证身份；Legacy 只读请求明确遇到 Session 失效可刷新并重试一次。写请求绝不自动重放，发送后异常先核验。
 - `system auth store` 使旧 Session 失效；`system auth clear` 删除本地密码和 Session，不请求服务端 logout。
 - 凭据来源只返回 `environment|keyring|missing|unavailable`；doctor 复用单次认证并报告分阶段耗时。

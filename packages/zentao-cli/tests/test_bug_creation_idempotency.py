@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 
 from zentao_cli.domain import ApiError, CommandError, IdentitySummary
+from zentao_cli.domain.errors import ErrorCode
 from zentao_cli.modules.bugs.adapters.detail import build_bug_detail
 from zentao_cli.modules.bugs.creation import BugCreateService
 from zentao_cli.modules.bugs.creation_models import (
@@ -15,7 +16,6 @@ from zentao_cli.modules.bugs.creation_models import (
 )
 from zentao_cli.modules.bugs.models import BugSummary
 from zentao_cli.modules.catalog.models import PersonReference
-from zentao_cli.platform.operations.models import OperationError
 from zentao_cli.platform.operations.store import OperationStore
 
 PRODUCT_ID = 62
@@ -200,7 +200,7 @@ async def test_unreadable_product_list_fails_plan_without_creating(tmp_path) -> 
     with pytest.raises(CommandError) as error:
         await flow.plan(draft())
 
-    assert error.value.code == OperationError.PRECONDITION_FAILED
+    assert error.value.code == ErrorCode.PRECONDITION_FAILED
     assert error.value.details["bug_created"] is False
     assert gateway.writes == 0 and gateway.uploads == 0
 
@@ -215,7 +215,7 @@ async def test_apply_read_failure_after_plan_blocks_creation(tmp_path) -> None:
     with pytest.raises(CommandError) as error:
         await flow.apply(plan)
 
-    assert error.value.code == OperationError.PRECONDITION_FAILED
+    assert error.value.code == ErrorCode.PRECONDITION_FAILED
     assert error.value.details["bug_created"] is False
     assert error.value.details["retried"] is True
     assert gateway.writes == 0 and gateway.uploads == 0

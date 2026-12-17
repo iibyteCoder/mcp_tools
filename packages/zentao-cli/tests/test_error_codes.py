@@ -32,7 +32,6 @@ from zentao_cli.domain.errors import ErrorCode, ExitCode
 from zentao_cli.modules.bugs.enums import BugAssignmentError, BugCreateError, BugFormError
 from zentao_cli.modules.efforts.enums import EffortError
 from zentao_cli.modules.tasks.enums import TaskError
-from zentao_cli.platform.operations.models import OperationError
 from zentao_cli.presentation.errors import map_error
 from zentao_cli.workflows.daily.models import DailyError
 
@@ -219,26 +218,6 @@ CENTRALIZED_CODES = (
     "OUTPUT_TOO_LARGE",
     "USAGE_ERROR",
     "WRITE_FIELD_NOT_ALLOWED",
-)
-
-OPERATION_ERROR_MEMBER_NAMES = (
-    "NOT_FOUND",
-    "NOT_SUBMITTED",
-    "SCOPE_MISMATCH",
-    "INPUT_CHANGED",
-    "INVALID_PLAN",
-    "INVALID_RECORD",
-    "CAPABILITY_UNAVAILABLE",
-    "OUTCOME_UNKNOWN",
-    "VERIFICATION_FAILED",
-    "PRECONDITION_FAILED",
-    "IDENTITY_UNVERIFIED",
-    "TARGET_MISMATCH",
-    "PERMISSION_DENIED",
-    "PLAN_STALE",
-    "STATUS_CONFLICT",
-    "WRITE_PARTIALLY_APPLIED",
-    "UNSUPPORTED_RECORD",
 )
 
 EXIT_CODES = {"GENERAL": 1, "CONFIGURATION": 2, "AUTHENTICATION": 3, "API": 4, "EXPORT": 5}
@@ -455,13 +434,6 @@ def test_module_private_error_enums_are_unchanged() -> None:
     for name, enum in MODULE_ERROR_ENUMS.items():
         members = {member.name: member.value for member in enum}
         assert members == MODULE_ERROR_ENUM_VALUES[name], name
-
-
-def test_operation_error_is_a_compatibility_alias_of_error_code() -> None:
-    assert OperationError is ErrorCode
-    assert len(OPERATION_ERROR_MEMBER_NAMES) == 17
-    for name in OPERATION_ERROR_MEMBER_NAMES:
-        assert OperationError[name] is ErrorCode[name]
 
 
 def test_exit_code_values_are_frozen() -> None:

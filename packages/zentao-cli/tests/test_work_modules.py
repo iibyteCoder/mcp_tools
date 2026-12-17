@@ -15,8 +15,8 @@ from zentao_cli.domain import CommandError
 from zentao_cli.modules.efforts.adapters import LegacyEffortAdapter
 from zentao_cli.modules.efforts.models import EffortInput
 from zentao_cli.modules.tasks.adapters import LegacyTaskAdapter
-from zentao_cli.modules.tasks.enums import TaskStatus
-from zentao_cli.modules.tasks.models import TaskEdit
+from zentao_cli.modules.tasks.enums import TaskStatus, TaskWriteAction
+from zentao_cli.modules.tasks.write_models import TaskWritePatch
 from zentao_cli.platform.operations.store import OperationStore
 
 
@@ -60,10 +60,12 @@ async def test_task_inspection_and_plan_share_edit_eligibility(
         inspection = await services.tasks.inspect(7)
         assert inspection.supported_target is expected
         if expected:
-            await services.tasks.plan(7, TaskEdit(name="Updated"))
+            await services.task_writes.plan(7, TaskWriteAction.EDIT, TaskWritePatch(name="Updated"))
         else:
             with pytest.raises(CommandError, match="open|single-person"):
-                await services.tasks.plan(7, TaskEdit(name="Updated"))
+                await services.task_writes.plan(
+                    7, TaskWriteAction.EDIT, TaskWritePatch(name="Updated")
+                )
         assert all(request.method == "GET" for request in requests)
     finally:
         await connection.client.aclose()
@@ -141,11 +143,11 @@ async def test_plans_stale_rejected_no_posts(vendor: Any, tmp_path: Path) -> Non
     task, _, requests, handler = vendor
     connection = Connection(handler)
     services = create_work_services(connection, OperationStore(tmp_path, "scope"))  # type: ignore[arg-type]
-    plan = await services.tasks.plan(7, TaskEdit(name="new"))
+    plan = await services.task_writes.plan(7, TaskWriteAction.EDIT, TaskWritePatch(name="new"))
     assert not any(request.method == "POST" for request in requests)
     task["name"] = "changed by someone"
     with pytest.raises(CommandError, match="请重新生成计划") as raised:
-        await services.tasks.apply(plan)
+        await services.task_writes.apply(plan)
     assert raised.value.code == "PLAN_STALE"
     assert not any(request.method == "POST" for request in requests)
     await connection.client.aclose()
@@ -226,15 +228,17 @@ async def test_task_description_form_preserves_relations_and_repeated_apply(
 
     connection = Connection(handler)
     services = create_work_services(connection, OperationStore(tmp_path, "scope"))  # type: ignore[arg-type]
-    plan = await services.tasks.plan(7, TaskEdit(description="中文内容"))
-    assert plan["payload"]["description"] == "中文内容"
-    record = services.tasks.store.read(plan["operation_id"])
+    plan = await services.task_writes.plan(
+        7, TaskWriteAction.EDIT, TaskWritePatch(description="中文内容")
+    )
+    assert plan["patch"]["description"] == "中文内容"
+    record = services.task_writes.store.read(plan["operation_id"])
     assert record is not None
     with pytest.raises(CommandError) as not_submitted:
-        await services.tasks.verify(record)
+        await services.task_writes.verify(record)
     assert not_submitted.value.code == "OPERATION_NOT_SUBMITTED"
-    assert (await services.tasks.apply(plan))["state"] == "verified"
-    assert (await services.tasks.apply(plan))["state"] == "verified"
+    assert (await services.task_writes.apply(plan))["verified"] is True
+    assert (await services.task_writes.apply(plan))["verified"] is True
     assert sum(request.method == "POST" for request in requests) == 1
     await connection.client.aclose()
 
@@ -372,19 +376,9 @@ async def test_plan_roundtrip_preserves_wire_values_and_resource_types(
 ) -> None:
     from zentao_cli.modules.efforts.enums import EffortOperation
     from zentao_cli.modules.efforts.models import EffortPlan
-    from zentao_cli.modules.tasks.enums import TaskOperation, TaskStatus
-    from zentao_cli.modules.tasks.models import TaskPlan
 
     connection = Connection(vendor[3])
     services = create_work_services(connection, OperationStore(tmp_path, "scope"))  # type: ignore[arg-type]
-    document = await services.tasks.plan(7, TaskEdit(name="new"))
-    plan = TaskPlan.model_validate(document)
-    assert plan.operation is TaskOperation.EDIT
-    assert plan.before.task.status is TaskStatus.DOING
-    assert plan.effects.expected_remaining == Decimal(4)
-    assert plan.model_dump(mode="json") == document
-    assert document["operation"] == "task.edit"
-    assert document["effects"]["expected_remaining"] == "4"
     effort_document = await services.efforts.plan_effort(
         7,
         EffortInput(
@@ -419,50 +413,3 @@ def test_invalid_task_status_rejected_but_empty_read_effort_preserved() -> None:
         EffortInput.model_validate(
             {key: value[key] for key in ("work_date", "hours", "remaining", "work")}
         )
-
-
-@pytest.mark.parametrize("state", ["planned", "sending", "unknown"])
-async def test_early_v1_task_plan_recovers_without_rewriting_digest(
-    vendor: Any, tmp_path: Path, state: str
-) -> None:
-    from uuid import uuid4
-
-    from zentao_cli.platform.digests import content_digest
-
-    task, _, requests, original = vendor
-
-    def handler(request: httpx.Request) -> httpx.Response:
-        if request.method == "POST":
-            task["name"] = "new"
-        return original(request)
-
-    connection = Connection(handler)
-    store = OperationStore(tmp_path, "scope")
-    services = create_work_services(connection, store)  # type: ignore[arg-type]
-    legacy = await services.tasks.plan(7, TaskEdit(name="new"))
-    legacy["operation_id"] = str(uuid4())
-    legacy["effects"].pop("expected_status")
-    legacy["effects"].pop("expected_remaining")
-    # Old plans may also omit fields whose defaults are added by current models.
-    legacy["before"]["task"].pop("description")
-    legacy["before"]["task"].pop("opened_by")
-    frozen = deepcopy(legacy)
-    digest = content_digest(legacy)
-    record = store.create(legacy["operation_id"], legacy["operation"], legacy)
-    record["state"] = state
-    store.save(record)
-    if state == "planned":
-        with pytest.raises(CommandError) as error:
-            await services.tasks.verify(record)
-        assert error.value.code == "OPERATION_NOT_SUBMITTED"
-        assert (await services.tasks.resume(record))["state"] == "verified"
-    else:
-        task["name"] = "new"
-        assert (await services.tasks.verify(record))["state"] == "verified"
-        assert (await services.tasks.resume(record))["state"] == "verified"
-    saved = store.read(legacy["operation_id"])
-    assert saved is not None
-    assert saved["plan"] == frozen
-    assert saved["plan_digest"] == digest
-    assert sum(request.method == "POST" for request in requests) == (1 if state == "planned" else 0)
-    await connection.client.aclose()

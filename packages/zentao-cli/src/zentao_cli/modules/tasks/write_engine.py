@@ -13,12 +13,14 @@ from datetime import date
 from decimal import Decimal
 from uuid import uuid4
 
+from pydantic import JsonValue
+
 from zentao_cli.domain import CommandError
+from zentao_cli.domain.errors import ErrorCode
 from zentao_cli.domain.json import JsonObject, parse_json_object
 from zentao_cli.platform.operations.messages import AT_LEAST_ONE_FIELD, TARGET_CHANGED
 from zentao_cli.platform.operations.models import (
     JournalRecord,
-    OperationError,
     OperationResult,
 )
 from zentao_cli.platform.operations.store import OperationStore
@@ -27,7 +29,7 @@ from zentao_cli.platform.operations.workflow import OperationPipeline
 from .enums import TaskError, TaskOperation, TaskVendorField, TaskWriteAction, TaskWriteOutcome
 from .models import TaskAction, TaskPrecondition
 from .policy import shape_rejection, status_rejection
-from .ports import TaskLegacyWritePort, TaskWritePort
+from .ports import TaskWritePort
 from .write_models import (
     DATE_FORMAT,
     SCHEMA_VERSION,
@@ -58,15 +60,9 @@ class TaskWriteEngine:
     # whole artifact, so a mismatch is a failed check, not an unknown outcome.
     whole_state_readback = False
 
-    def __init__(
-        self,
-        port: TaskWritePort,
-        store: OperationStore,
-        legacy: TaskLegacyWritePort | None = None,
-    ) -> None:
+    def __init__(self, port: TaskWritePort, store: OperationStore) -> None:
         self.port = port
         self.store = store
-        self.legacy = legacy
         self.pipeline = OperationPipeline(store)
 
     async def actor(self) -> str:
@@ -143,14 +139,14 @@ class TaskWriteEngine:
                 )
             case TaskWriteAction.EDIT:
                 if finished_date is not None or consumed_hours is not None:
-                    raise CommandError(OperationError.INVALID_PLAN, "edit 不接受完成参数")
+                    raise CommandError(ErrorCode.INVALID_PLAN, "edit 不接受完成参数")
                 if not entries and normalized is None:
                     raise CommandError(TaskError.EMPTY_EDIT, AT_LEAST_ONE_FIELD)
                 return TaskWriteRequest(action=action, patch=patch, comment=normalized)
 
     async def precondition(self, plan: TaskWritePlan) -> None:
         if await self.port.snapshot(plan.target_id) != plan.before:
-            raise CommandError(OperationError.PLAN_STALE, TARGET_CHANGED)
+            raise CommandError(ErrorCode.PLAN_STALE, TARGET_CHANGED)
 
     async def prepare(self, plan: TaskWritePlan, record: JournalRecord) -> None:
         # Rows already present never prove this write, even if the same actor
@@ -213,26 +209,23 @@ class TaskWriteEngine:
         return self._recorded_action(plan, after, before_action_ids) is not None
 
     async def apply(self, plan: JsonObject) -> OperationResult:
-        if _is_legacy_plan(plan):
-            return await self._legacy_handler().apply(plan)
+        _require_current_plan(plan, plan.get("operation_id"))
         outcome = await self.pipeline.apply(self, TaskWritePlan.model_validate(plan), plan)
         return outcome.result
 
     async def verify(self, record: JournalRecord) -> OperationResult:
-        if _is_legacy_plan(record["plan"]):
-            return await self._legacy_handler().verify(record)
+        _require_current_plan(record["plan"], record["operation_id"])
         return (await self.pipeline.verify(self, record)).result
 
     async def resume(self, record: JournalRecord) -> OperationResult:
-        if _is_legacy_plan(record["plan"]):
-            return await self._legacy_handler().resume(record)
+        _require_current_plan(record["plan"], record["operation_id"])
         return (await self.pipeline.resume(self, record)).result
 
     def _fields(self, plan: TaskWritePlan) -> Mapping[str, str]:
         fields = {spec.vendor.value: spec.wire(value) for spec, value in patch_entries(plan.patch)}
         if plan.action is TaskWriteAction.FINISH:
             if plan.finished_date is None:
-                raise CommandError(OperationError.INVALID_PLAN, "finish plan 缺少完成日期")
+                raise CommandError(ErrorCode.INVALID_PLAN, "finish plan 缺少完成日期")
             fields[TaskVendorField.FINISHED_DATE.value] = plan.finished_date.strftime(DATE_FORMAT)
             hours = ZERO_HOURS if plan.consumed_hours is None else plan.consumed_hours
             # ZenTao 12.4.2 stores exactly the posted `consumed`; its finish page JS
@@ -283,15 +276,11 @@ class TaskWriteEngine:
         ]
         return candidates[0] if len(candidates) == 1 else None
 
-    def _legacy_handler(self) -> TaskLegacyWritePort:
-        if self.legacy is None:
-            raise CommandError(
-                OperationError.UNSUPPORTED_RECORD,
-                "旧版任务操作记录未装配兼容处理器，请用当前版本重新生成计划",
-            )
-        return self.legacy
-
-
-def _is_legacy_plan(plan: JsonObject) -> bool:
-    """Journals frozen before this batch carry the v1 task-plan schema."""
-    return plan.get(SCHEMA_VERSION_FIELD) != SCHEMA_VERSION
+def _require_current_plan(plan: JsonObject, operation_id: JsonValue) -> None:
+    """Reject old task-plan/v1 journals before any read-back or resend."""
+    if plan.get(SCHEMA_VERSION_FIELD) != SCHEMA_VERSION:
+        raise CommandError(
+            ErrorCode.UNSUPPORTED_RECORD,
+            "旧版任务计划不支持核验，请用当前版本重新生成计划",
+            details={"operation_id": operation_id},
+        )

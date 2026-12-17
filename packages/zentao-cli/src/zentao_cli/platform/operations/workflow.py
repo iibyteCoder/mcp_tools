@@ -15,11 +15,11 @@ from pydantic import BaseModel, Field
 
 from zentao_cli.domain import CommandError
 from zentao_cli.domain.access import DomainModel
+from zentao_cli.domain.errors import ErrorCode
 from zentao_cli.domain.json import JsonObject, parse_json_object
 from zentao_cli.platform.operations.coordinator import MutationCoordinator
 from zentao_cli.platform.operations.models import (
     JournalRecord,
-    OperationError,
     OperationState,
     StepKind,
 )
@@ -112,11 +112,11 @@ class OperationPipeline:
             else parse_json_object(plan.model_dump(mode="json"))
         )
         if module.plan_type.model_validate(document) != plan:
-            raise CommandError(OperationError.INPUT_CHANGED, "Typed plan differs from frozen input")
+            raise CommandError(ErrorCode.INPUT_CHANGED, "Typed plan differs from frozen input")
         if plan.scope != self.store.scope or plan.actor != await module.actor():
-            raise CommandError(OperationError.SCOPE_MISMATCH, "Plan identity does not match")
+            raise CommandError(ErrorCode.SCOPE_MISMATCH, "Plan identity does not match")
         if plan.operation not in _operations(module):
-            raise CommandError(OperationError.INVALID_PLAN, "Plan operation does not match handler")
+            raise CommandError(ErrorCode.INVALID_PLAN, "Plan operation does not match handler")
         operation_id = str(plan.operation_id)
         with self.store.lock(operation_id):
             record = self.store.create(operation_id, plan.operation, document)
@@ -132,7 +132,7 @@ class OperationPipeline:
         with self.store.lock(record["operation_id"]):
             current = self.store.read(record["operation_id"])
             if current is None:
-                raise CommandError(OperationError.NOT_FOUND, "操作记录不存在")
+                raise CommandError(ErrorCode.NOT_FOUND, "操作记录不存在")
             plan = module.plan_type.model_validate(current["plan"])
             return await self._verify(module, plan, current)
 
@@ -146,11 +146,11 @@ class OperationPipeline:
         self, module: OperationModule[PlanT], plan: PlanT, record: JournalRecord
     ) -> OperationOutcome:
         if record["state"] == OperationState.PLANNED:
-            raise CommandError(OperationError.NOT_SUBMITTED, "该计划尚未提交")
+            raise CommandError(ErrorCode.NOT_SUBMITTED, "该计划尚未提交")
         if record["state"] == OperationState.REJECTED:
             # The vendor refused the write; never read back over the rejection.
             raise CommandError(
-                OperationError.PRECONDITION_FAILED,
+                ErrorCode.PRECONDITION_FAILED,
                 "该计划已被禅道拒绝、未写入；请重新生成计划",
                 details={
                     "operation_id": record["operation_id"],
@@ -163,11 +163,11 @@ class OperationPipeline:
             uploaded = record.get("uploaded", [])
             if uploaded:
                 raise CommandError(
-                    OperationError.OUTCOME_UNKNOWN,
+                    ErrorCode.OUTCOME_UNKNOWN,
                     "已上传的附件不能跨进程恢复；未提交备注，不能自动重传",
                     details={"operation_id": record["operation_id"], "uploaded": uploaded},
                 )
-            raise CommandError(OperationError.NOT_SUBMITTED, "该计划尚未提交")
+            raise CommandError(ErrorCode.NOT_SUBMITTED, "该计划尚未提交")
 
         async def read() -> JsonObject | None:
             return await module.readback(plan, record)
@@ -186,9 +186,9 @@ class OperationPipeline:
         try:
             return await self.coordinator.execute(write=write, verify=read, record=record)
         except CommandError as error:
-            if error.code == OperationError.VERIFICATION_FAILED and module.whole_state_readback:
+            if error.code == ErrorCode.VERIFICATION_FAILED and module.whole_state_readback:
                 raise CommandError(
-                    OperationError.OUTCOME_UNKNOWN, error.message, details=error.details
+                    ErrorCode.OUTCOME_UNKNOWN, error.message, details=error.details
                 ) from None
             raise
 

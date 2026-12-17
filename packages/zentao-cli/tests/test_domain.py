@@ -97,7 +97,6 @@ def test_fixed_resolution_plan_accepts_trunk_build() -> None:
         "assignedTo": "",
         "comment": "修复完成",
     }
-    assert plan.confirmation_required is False
     assert plan.build is not None
     assert plan.build.model_dump() == {
         "input": "trunk",

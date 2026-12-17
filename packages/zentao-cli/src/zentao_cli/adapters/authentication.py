@@ -9,20 +9,14 @@ from datetime import UTC, datetime, timedelta
 from typing import Any, Protocol
 
 import httpx
-import keyring
 
 from zentao_cli.adapters.config import clear_password, store_password
 from zentao_cli.adapters.legacy import LegacySessionBackend
 from zentao_cli.adapters.ports import BackendPort
 from zentao_cli.adapters.rest import RestV1Backend
 from zentao_cli.adapters.session_vault import (
-    SESSION_KEYRING_SERVICE,
     FileSessionVault,
     StoredSession,
-    _fingerprint,
-    decode_session,
-    encode_session,
-    session_lock,
 )
 from zentao_cli.domain import (
     ApiError,
@@ -64,53 +58,6 @@ class NullSessionVault:
     def delete(self, profile: Profile, backend: str) -> bool:
         del profile, backend
         return False
-
-
-class KeyringSessionVault:
-    """Legacy read-compatible Session store that keeps entries in the OS Keyring.
-
-    Session caching moved to :class:`FileSessionVault`; this adapter remains as the
-    compatibility reader for entries written by earlier releases and as a test double.
-    """
-
-    @staticmethod
-    def _key(profile: Profile, backend: str) -> str:
-        return _fingerprint(profile, backend)
-
-    def locked(self, profile: Profile, backend: str) -> AbstractContextManager[None]:
-        return session_lock(profile, backend)
-
-    def load(self, profile: Profile, backend: str) -> StoredSession | None:
-        try:
-            raw = keyring.get_password(SESSION_KEYRING_SERVICE, self._key(profile, backend))
-        except Exception:
-            # 系统后端抛出的异常类型不受 keyring 契约约束（Windows 凭据库写满时是
-            # pywintypes.error，并非 KeyringError 子类）；缓存读取失败只能降级。
-            return None
-        if not raw:
-            return None
-        session = decode_session(raw)
-        if session is None:
-            self.delete(profile, backend)
-        return session
-
-    def store(self, profile: Profile, session: StoredSession) -> None:
-        try:
-            keyring.set_password(
-                SESSION_KEYRING_SERVICE,
-                self._key(profile, session.backend),
-                encode_session(session),
-            )
-        except Exception:
-            # 同上：缓存写入失败不得影响已经完成的登录。
-            return
-
-    def delete(self, profile: Profile, backend: str) -> bool:
-        try:
-            keyring.delete_password(SESSION_KEYRING_SERVICE, self._key(profile, backend))
-        except Exception:
-            return False
-        return True
 
 
 @dataclass(frozen=True, slots=True)
@@ -250,7 +197,7 @@ class AuthenticationCoordinator:
 
 
 def build_session_vault() -> SessionVault:
-    """Return the production Session cache: user-private files, keyring read-compat."""
+    """Return the production Session cache: user-private files."""
 
     return FileSessionVault()
 
@@ -279,7 +226,6 @@ __all__ = [
     "AuthenticationCoordinator",
     "AuthenticationOutcome",
     "FileSessionVault",
-    "KeyringSessionVault",
     "NullSessionVault",
     "SessionVault",
     "StoredSession",

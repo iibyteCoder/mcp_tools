@@ -12,9 +12,9 @@ from zentao_cli.modules.catalog.builds import BuildReference, BuildSelection, re
 
 
 class ResolveMode(StrEnum):
-    # `apply` was removed with the dead confirmation gate: it never reached the
-    # journal (no persisted plan has it), and the CLI authorizes writes through
-    # `--execute` / `--plan-out` + `ops apply` instead.
+    # `apply` was removed: it never reached the journal (no persisted plan has
+    # it), and the CLI authorizes writes through `--execute` / `--plan-out` +
+    # `ops apply` instead.
     INSPECT = "inspect"
     PLAN = "plan"
 
@@ -30,7 +30,9 @@ class Resolution(StrEnum):
 
 
 class ResolveIntent(BaseModel):
-    model_config = ConfigDict(frozen=True, extra="forbid")
+    # Older resolve journals carry retired keys; unknown keys are ignored so
+    # those records stay readable without reintroducing fields nothing reads.
+    model_config = ConfigDict(frozen=True)
 
     bug_id: int = Field(gt=0)
     mode: ResolveMode
@@ -39,9 +41,6 @@ class ResolveIntent(BaseModel):
     duplicate_bug: int | None = Field(default=None, gt=0)
     assigned_to: str = ""
     comment: str = ""
-    # Legacy read compatibility only: pre-3.3 frozen plans carry this key (probed
-    # on all 525 local resolve plans, always null). No new plan may set it.
-    confirm: int | None = Field(default=None, gt=0)
 
     @model_validator(mode="after")
     def validate_relevant_fields(self) -> ResolveIntent:
@@ -52,7 +51,6 @@ class ResolveIntent(BaseModel):
                 self.duplicate_bug is not None,
                 bool(self.assigned_to),
                 bool(self.comment),
-                self.confirm is not None,
             )
         ):
             raise ValueError("inspect 模式不接受任何解决参数")
@@ -62,20 +60,17 @@ class ResolveIntent(BaseModel):
             raise ValueError("只有 fixed 解决方案可以指定 build")
         if self.resolution is not Resolution.DUPLICATE and self.duplicate_bug is not None:
             raise ValueError("只有 duplicate 解决方案可以指定 duplicate_bug")
-        if self.confirm is not None:
-            raise ValueError("confirm 仅为旧记录兼容字段，新计划不接受")
         return self
 
 
 class ResolvePlan(BaseModel):
-    model_config = ConfigDict(frozen=True, extra="forbid")
+    # Older frozen plans carry retired keys; unknown keys are ignored so those
+    # records stay readable without reintroducing fields nothing reads.
+    model_config = ConfigDict(frozen=True)
 
     bug_id: int
     mode: ResolveMode
     payload: dict[str, str]
-    # Legacy read compatibility only: historical frozen plans carry this key with
-    # value false. The confirmation gate is gone, so new plans always set False.
-    confirmation_required: bool
     build: BuildSelection | None = None
 
 
@@ -87,7 +82,6 @@ def build_resolve_plan(
             bug_id=intent.bug_id,
             mode=intent.mode,
             payload={},
-            confirmation_required=False,
         )
     if intent.resolution is Resolution.FIXED and not intent.build:
         raise CommandError(
@@ -122,7 +116,6 @@ def build_resolve_plan(
         bug_id=intent.bug_id,
         mode=intent.mode,
         payload=payload,
-        confirmation_required=False,
         build=selected_build,
     )
 

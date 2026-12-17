@@ -3,9 +3,7 @@
 from collections.abc import Mapping
 from typing import Protocol
 
-from zentao_cli.domain.json import JsonObject
 from zentao_cli.modules.catalog.models import ProjectSummary
-from zentao_cli.platform.operations.models import JournalRecord, OperationResult
 
 from .enums import TaskWriteAction
 from .models import Task, TaskEdit, TaskPrecondition
@@ -36,11 +34,3 @@ class TaskWritePort(Protocol):
         fields: Mapping[str, str],
         comment: str,
     ) -> None: ...
-
-
-class TaskLegacyWritePort(Protocol):
-    """The v1 pipeline handler, kept so journals frozen before this batch still verify."""
-
-    async def apply(self, plan: JsonObject) -> OperationResult: ...
-    async def verify(self, record: JournalRecord) -> OperationResult: ...
-    async def resume(self, record: JournalRecord) -> OperationResult: ...

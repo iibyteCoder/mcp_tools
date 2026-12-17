@@ -1,4 +1,4 @@
-"""Session cache behaviour: user-private files, keyring read-compat, degrade-only failures."""
+"""Session cache behaviour: user-private files only, degrade-only failures."""
 
 from __future__ import annotations
 
@@ -16,10 +16,13 @@ from zentao_cli.adapters.authentication import (
     build_session_vault,
     clear_authentication,
 )
-from zentao_cli.adapters.session_vault import SESSION_KEYRING_SERVICE, _fingerprint
+from zentao_cli.adapters.session_vault import _fingerprint
 from zentao_cli.domain import Profile
 
 SESSION_ID = "session-id-must-survive-the-round-trip"
+# The retired keyring service name: old entries may still exist in the OS store,
+# but this release never reads, writes or deletes them.
+LEGACY_KEYRING_SERVICE = "zentao-cli/session"
 
 
 def _profile(account: str = "tester") -> Profile:
@@ -88,7 +91,7 @@ def test_default_vault_caches_the_session_in_a_user_private_file(
     with vault.locked(profile, "legacy"):
         vault.store(profile, session)
 
-    assert not any(service == SESSION_KEYRING_SERVICE for service, _ in keyring_store)
+    assert keyring_store == {}
     cached = _cached_path(config_root, profile)
     assert cached.is_file()
     payload = json.loads(cached.read_text(encoding="utf-8"))
@@ -100,9 +103,11 @@ def test_default_vault_caches_the_session_in_a_user_private_file(
     assert abs((loaded.expires_at - loaded.created_at) - timedelta(hours=1)) < timedelta(seconds=1)
 
 
-def test_legacy_keyring_entry_is_read_and_lazily_migrated_to_a_file(
+def test_legacy_keyring_entry_is_ignored_and_left_untouched(
     config_root: Path, keyring_store: dict[tuple[str, str], str]
 ) -> None:
+    """Old keyring sessions are no longer read: the user logs in once again."""
+
     profile = _profile()
     now = datetime.now(UTC)
     legacy_payload = json.dumps(
@@ -116,46 +121,13 @@ def test_legacy_keyring_entry_is_read_and_lazily_migrated_to_a_file(
         },
         separators=(",", ":"),
     )
-    legacy_key = (SESSION_KEYRING_SERVICE, _fingerprint(profile, "legacy"))
+    legacy_key = (LEGACY_KEYRING_SERVICE, _fingerprint(profile, "legacy"))
     keyring_store[legacy_key] = legacy_payload
     vault = FileSessionVault()
 
-    loaded = vault.load(profile, "legacy")
-
-    assert loaded is not None
-    assert loaded.session_id == "legacy-session"
-    migrated = _cached_path(config_root, profile)
-    assert migrated.is_file()
-    assert json.loads(migrated.read_text(encoding="utf-8"))["session_id"] == "legacy-session"
-    # 迁移不写 keyring，也不删除旧条目（历史清理不在本适配器职责内）。
-    assert keyring_store[legacy_key] == legacy_payload
-    # 迁移完成后以文件为准。
-    migrated.write_text(legacy_payload.replace("legacy-session", "file-wins"), encoding="utf-8")
-    preferred = vault.load(profile, "legacy")
-    assert preferred is not None and preferred.session_id == "file-wins"
-
-
-def test_expired_legacy_entry_is_returned_but_not_migrated(
-    config_root: Path, keyring_store: dict[tuple[str, str], str]
-) -> None:
-    profile = _profile()
-    now = datetime.now(UTC)
-    keyring_store[(SESSION_KEYRING_SERVICE, _fingerprint(profile, "legacy"))] = json.dumps(
-        {
-            "backend": "legacy",
-            "account": "tester",
-            "session_name": "zentaosid",
-            "session_id": "stale-session",
-            "created_at": (now - timedelta(hours=9)).timestamp(),
-            "expires_at": (now - timedelta(hours=1)).timestamp(),
-        },
-        separators=(",", ":"),
-    )
-
-    loaded = FileSessionVault().load(profile, "legacy")
-
-    assert loaded is not None and loaded.session_id == "stale-session"
+    assert vault.load(profile, "legacy") is None
     assert not _cached_path(config_root, profile).exists()
+    assert keyring_store[legacy_key] == legacy_payload
 
 
 def test_corrupt_session_file_loads_as_absent(
@@ -165,15 +137,6 @@ def test_corrupt_session_file_loads_as_absent(
     cached = _cached_path(config_root, profile)
     cached.parent.mkdir(parents=True, exist_ok=True)
     cached.write_text("{not-json", encoding="utf-8")
-
-    assert FileSessionVault().load(profile, "legacy") is None
-
-
-def test_corrupt_legacy_keyring_entry_loads_as_absent(
-    config_root: Path, keyring_store: dict[tuple[str, str], str]
-) -> None:
-    profile = _profile()
-    keyring_store[(SESSION_KEYRING_SERVICE, _fingerprint(profile, "legacy"))] = "{not-json"
 
     assert FileSessionVault().load(profile, "legacy") is None
 
@@ -241,19 +204,19 @@ def test_store_prunes_expired_session_files(
     assert _cached_path(config_root, current_profile).is_file()
 
 
-def test_delete_removes_the_file_and_the_legacy_keyring_entry(
+def test_delete_removes_only_the_file_and_leaves_keyring_entries_untouched(
     config_root: Path, keyring_store: dict[tuple[str, str], str]
 ) -> None:
     profile = _profile()
     vault = FileSessionVault()
     vault.store(profile, _session(profile))
-    legacy_key = (SESSION_KEYRING_SERVICE, _fingerprint(profile, "legacy"))
+    legacy_key = (LEGACY_KEYRING_SERVICE, _fingerprint(profile, "legacy"))
     keyring_store[legacy_key] = "legacy"
 
     assert vault.delete(profile, "legacy") is True
 
     assert not _cached_path(config_root, profile).exists()
-    assert legacy_key not in keyring_store
+    assert keyring_store[legacy_key] == "legacy"
     assert vault.delete(profile, "legacy") is False
 
 

@@ -8,10 +8,6 @@ stopped passwords from being stored. Sessions therefore live in
 ``config_dir()/sessions/<fingerprint>.json``: passwords stay in the keyring,
 Session material is cached in the user profile directory, and every cache
 read/write failure degrades silently instead of failing the command.
-
-Legacy keyring entries are still read once for compatibility: a Session found
-there is copied into the file cache (lazy migration) without deleting the old
-entry, because purging history is out of scope for this adapter.
 """
 
 from __future__ import annotations
@@ -26,7 +22,6 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 
-import keyring
 from filelock import FileLock
 from filelock import Timeout as FileLockTimeout
 
@@ -34,7 +29,6 @@ from zentao_cli.adapters.config import config_dir
 from zentao_cli.domain import ConfigurationError, Profile
 from zentao_cli.files import replace_with_retry
 
-SESSION_KEYRING_SERVICE = "zentao-cli/session"
 SESSIONS_DIRECTORY = "sessions"
 
 
@@ -57,7 +51,7 @@ def _fingerprint(profile: Profile, backend: str) -> str:
 
 
 def encode_session(session: StoredSession) -> str:
-    """Serialize one Session exactly as the legacy keyring entries stored it."""
+    """Serialize one Session into its file-cache JSON payload."""
 
     return json.dumps(
         {
@@ -167,20 +161,13 @@ def _prune_expired(directory: Path, now: datetime) -> None:
 
 
 class FileSessionVault:
-    """Cache Sessions in user-private files, reading legacy keyring entries once."""
+    """Cache Sessions in user-private files."""
 
     def locked(self, profile: Profile, backend: str) -> AbstractContextManager[None]:
         return session_lock(profile, backend)
 
     def load(self, profile: Profile, backend: str) -> StoredSession | None:
-        cached = self._load_file(profile, backend)
-        if cached is not None:
-            return cached
-        legacy = self._load_keyring(profile, backend)
-        if legacy is not None and legacy.is_current(datetime.now(UTC)):
-            # 惰性迁移：旧 keyring 条目读到即落文件；迁移失败不影响本次返回。
-            self.store(profile, legacy)
-        return legacy
+        return self._load_file(profile, backend)
 
     def store(self, profile: Profile, session: StoredSession) -> None:
         try:
@@ -197,10 +184,6 @@ class FileSessionVault:
         with suppress(OSError):
             _session_path(profile, backend).unlink()
             removed = True
-        with suppress(Exception):
-            # 尽力清理旧 keyring 条目：异常类型不受 keyring 契约约束。
-            keyring.delete_password(SESSION_KEYRING_SERVICE, _fingerprint(profile, backend))
-            removed = True
         return removed
 
     @staticmethod
@@ -211,20 +194,8 @@ class FileSessionVault:
             return None
         return decode_session(raw)
 
-    @staticmethod
-    def _load_keyring(profile: Profile, backend: str) -> StoredSession | None:
-        try:
-            raw = keyring.get_password(SESSION_KEYRING_SERVICE, _fingerprint(profile, backend))
-        except Exception:
-            # 系统后端的异常类型不受 keyring 契约约束（Windows 凭据库写满时抛
-            # pywintypes.error，不是 KeyringError 子类）。
-            return None
-        return decode_session(raw) if raw else None
-
-
 __all__ = [
     "FileSessionVault",
-    "SESSION_KEYRING_SERVICE",
     "SESSIONS_DIRECTORY",
     "StoredSession",
     "decode_session",

@@ -47,7 +47,7 @@ zentao-cli --version
 - Ruff 检查通过；138 个 Python 文件格式检查通过；119 个源文件在 strict mypy、官方 Pydantic 插件及已整理模块的禁止显式 Any 规则下通过。
 - 模型新增验证：运行时 journal 枚举、非法恢复字段拒绝、目录返回模型、未认证诊断的空字段及响应边界可空字段兼容；终端日报测试使用完整合法模型。
 - 二次复查覆盖：任务全部状态及多人/父子任务的 inspect/plan 准入一致性、跨项目响应拒绝、显式日报任务数量限制、并发 JSON 导出拒绝覆盖；命令注册与组装迁移后重新验证安装入口。
-- 质量重构新增验证：枚举和能力声明输入校验、日报 Decimal 序列化、非法 journal 状态拒绝、旧恢复字段保留、计划类型与原文一致性，以及旧 task-plan/v1 的 planned/sending/unknown 恢复；原始计划及摘要不变，不确定写入不重发。
+- 质量重构新增验证：枚举和能力声明输入校验、日报 Decimal 序列化、非法 journal 状态拒绝、旧恢复字段保留、计划类型与原文一致性；原始计划及摘要不变，不确定写入不重发。旧 task-plan/v1 的 planned/sending/unknown 恢复属历史能力，已在 3.3 随兼容管线移除：旧 task-plan/v1 记录在 verify/resume 时返回 `UNSUPPORTED_RECORD`，需用当前版本重新生成计划。
 - 新覆盖：三层命令错误路径、离线帮助、服务模块边界迁移、注册式操作分派、冻结解决计划、过期/错账号/旧记录核验、未知写入不重放、可审阅终端计划、完整时间线、任务描述修改、工时本人编辑、小数及服务端联动核验、分页、日报转派任务与部分失败范围。
 - 真实只读验证：system doctor 的缓存 Session 复用、project build list、qa bug show 63409、project task list（项目 494）、project task show 51435、work effort list（51435）、work daily show（指定日期和任务）。没有执行真实任务或工时写入。
 - 写入端点依据官方 Legacy 12.4.2 源码 commit `93581b34b4edd3d42ab509cb401b946e562afcac`，通过 HTTP fixtures 验证 UTF-8 和具体表单字段；测试没有修改真实禅道记录。

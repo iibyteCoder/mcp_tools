@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Final
 
 from zentao_cli.domain import CommandError
+from zentao_cli.domain.errors import ErrorCode
 from zentao_cli.modules.bugs.constants import (
     EVIDENCE_EXTENSION,
     MAX_EVIDENCE_BYTES,
@@ -23,7 +24,6 @@ from zentao_cli.modules.bugs.constants import (
     PNG_SIGNATURE,
 )
 from zentao_cli.modules.bugs.mutation_models import EvidenceFile
-from zentao_cli.platform.operations.models import OperationError
 
 MIB: Final = 1024 * 1024
 MAX_EVIDENCE_MIB: Final = MAX_EVIDENCE_BYTES // MIB
@@ -74,10 +74,10 @@ def recheck_evidence(evidence: Sequence[EvidenceFile]) -> tuple[tuple[str, bytes
     for item in evidence:
         path = Path(item.path)
         if not path.is_file() or path.stat().st_size != item.size:
-            raise CommandError(OperationError.INPUT_CHANGED, CHANGED_EVIDENCE_FILE_TEXT)
+            raise CommandError(ErrorCode.INPUT_CHANGED, CHANGED_EVIDENCE_FILE_TEXT)
         content = path.read_bytes()
         if hashlib.sha256(content).hexdigest() != item.sha256:
-            raise CommandError(OperationError.INPUT_CHANGED, CHANGED_EVIDENCE_CONTENT_TEXT)
+            raise CommandError(ErrorCode.INPUT_CHANGED, CHANGED_EVIDENCE_CONTENT_TEXT)
         pending.append((item.name, content))
     return tuple(pending)
 

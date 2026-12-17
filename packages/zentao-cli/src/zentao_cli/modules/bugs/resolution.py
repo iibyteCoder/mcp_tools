@@ -8,6 +8,7 @@ from uuid import uuid4
 from pydantic import JsonValue
 
 from zentao_cli.domain import CommandError
+from zentao_cli.domain.errors import ErrorCode
 from zentao_cli.domain.json import JsonObject
 from zentao_cli.modules.bugs.enums import BugActionType, BugOperation
 from zentao_cli.modules.bugs.field_snapshots import business_fields
@@ -27,7 +28,6 @@ from zentao_cli.modules.bugs.resolution_policy import (
 )
 from zentao_cli.platform.operations.models import (
     JournalRecord,
-    OperationError,
     require_current_schema,
 )
 from zentao_cli.platform.operations.store import OperationStore
@@ -70,20 +70,20 @@ class BugResolutionService:
 
     async def plan(self, intent: ResolveIntent) -> JsonObject:
         if intent.mode is not ResolveMode.PLAN:
-            raise CommandError(OperationError.INVALID_PLAN, "冻结计划要求 plan 模式")
+            raise CommandError(ErrorCode.INVALID_PLAN, "冻结计划要求 plan 模式")
         if not self.gateway.capabilities.bug_workflow:
-            raise CommandError(OperationError.CAPABILITY_UNAVAILABLE, "当前后端不支持解决 Bug")
+            raise CommandError(ErrorCode.CAPABILITY_UNAVAILABLE, "当前后端不支持解决 Bug")
         before = await self.gateway.bug(intent.bug_id)
         if before.id != intent.bug_id:
-            raise CommandError(OperationError.TARGET_MISMATCH, "服务端返回其他 Bug")
+            raise CommandError(ErrorCode.TARGET_MISMATCH, "服务端返回其他 Bug")
         if before.status != BugStatus.ACTIVE:
-            raise CommandError(OperationError.STATUS_CONFLICT, "只有 active Bug 可以生成解决计划")
+            raise CommandError(ErrorCode.STATUS_CONFLICT, "只有 active Bug 可以生成解决计划")
         if resolution_permission_denied(before):
-            raise CommandError(OperationError.PERMISSION_DENIED, "当前用户没有解决该 Bug 的权限")
+            raise CommandError(ErrorCode.PERMISSION_DENIED, "当前用户没有解决该 Bug 的权限")
         payload = build_resolve_plan(intent, allowed_builds=allowed_builds(before))
         actor = await self.actor()
         if not actor:
-            raise CommandError(OperationError.IDENTITY_UNVERIFIED, "无法确认操作账号")
+            raise CommandError(ErrorCode.IDENTITY_UNVERIFIED, "无法确认操作账号")
         frozen = FrozenResolution(
             operation_id=uuid4(),
             scope=self.store.scope,
@@ -99,15 +99,15 @@ class BugResolutionService:
 
     async def precondition(self, plan: FrozenResolution) -> None:
         if not self.gateway.capabilities.bug_workflow:
-            raise CommandError(OperationError.CAPABILITY_UNAVAILABLE, "当前后端不支持解决 Bug")
+            raise CommandError(ErrorCode.CAPABILITY_UNAVAILABLE, "当前后端不支持解决 Bug")
         before = await self.gateway.bug(plan.intent.bug_id)
         if before.id != plan.intent.bug_id or business_fields(before) != plan.before_fields:
-            raise CommandError(OperationError.PLAN_STALE, "Bug 业务字段已变化，请重新生成计划")
+            raise CommandError(ErrorCode.PLAN_STALE, "Bug 业务字段已变化，请重新生成计划")
         if resolution_permission_denied(before):
-            raise CommandError(OperationError.PERMISSION_DENIED, "当前用户没有解决该 Bug 的权限")
+            raise CommandError(ErrorCode.PERMISSION_DENIED, "当前用户没有解决该 Bug 的权限")
         expected = build_resolve_plan(plan.intent, allowed_builds=allowed_builds(before))
         if expected != plan.plan or before.status != BugStatus.ACTIVE:
-            raise CommandError(OperationError.PLAN_STALE, "解决参数或候选版本已变化")
+            raise CommandError(ErrorCode.PLAN_STALE, "解决参数或候选版本已变化")
 
     async def prepare(self, plan: FrozenResolution, record: JournalRecord) -> None:
         # Exclude others' actions created since the plan from write verification.

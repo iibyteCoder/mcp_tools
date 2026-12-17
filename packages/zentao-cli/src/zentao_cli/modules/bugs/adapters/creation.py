@@ -19,6 +19,7 @@ from zentao_cli.adapters.http import (
 from zentao_cli.adapters.legacy import LegacySessionBackend
 from zentao_cli.adapters.ports import BackendPort, LegacySessionPort
 from zentao_cli.domain import ApiError, CommandError
+from zentao_cli.domain.errors import ErrorCode
 from zentao_cli.domain.json import JsonObject
 from zentao_cli.modules.bugs.adapters.content import (
     image_paragraphs,
@@ -43,7 +44,6 @@ from zentao_cli.modules.bugs.creation_models import (
 from zentao_cli.modules.bugs.creation_policy import capped
 from zentao_cli.modules.bugs.enums import BugCreateError
 from zentao_cli.modules.catalog.models import PersonReference
-from zentao_cli.platform.operations.models import OperationError
 
 _MODULES_FIELD: Final = "modules"
 # The vendor names the Bug type list "categories"; the domain calls it types.
@@ -119,7 +119,7 @@ def creation_adapter(backend: BackendPort) -> LegacyBugCreationAdapter:
     if isinstance(backend, LegacySessionBackend):
         return LegacyBugCreationAdapter(backend)
     raise CommandError(
-        OperationError.CAPABILITY_UNAVAILABLE,
+        ErrorCode.CAPABILITY_UNAVAILABLE,
         "当前后端不支持 Bug 创建表单选项发现",
         details={"backend": backend.name},
     )

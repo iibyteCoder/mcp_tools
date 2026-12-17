@@ -6,11 +6,12 @@ from typing import Literal
 from uuid import uuid4
 
 from zentao_cli.domain import CommandError
+from zentao_cli.domain.errors import ErrorCode
 from zentao_cli.domain.json import JsonObject
 from zentao_cli.modules.tasks.enums import TaskError, TaskStatus
 from zentao_cli.modules.tasks.ports import TaskPort
 from zentao_cli.platform.operations.messages import TARGET_CHANGED
-from zentao_cli.platform.operations.models import JournalRecord, OperationError
+from zentao_cli.platform.operations.models import JournalRecord
 from zentao_cli.platform.operations.store import OperationStore
 from zentao_cli.platform.operations.workflow import OperationPipeline
 
@@ -46,7 +47,7 @@ class EffortService:
 
     async def precondition(self, plan: EffortPlan) -> None:
         if await self.snapshot(plan.target_id) != plan.before:
-            raise CommandError(OperationError.PLAN_STALE, TARGET_CHANGED)
+            raise CommandError(ErrorCode.PLAN_STALE, TARGET_CHANGED)
 
     async def prepare(self, plan: EffortPlan, record: JournalRecord) -> None:
         return None
@@ -106,7 +107,7 @@ class EffortService:
                     "Only an existing effort of this account can be edited",
                 )
         if (self.operation == EffortOperation.EDIT_OWN) != (effort_id is not None):
-            raise CommandError(OperationError.INVALID_PLAN, "Effort operation and target disagree")
+            raise CommandError(ErrorCode.INVALID_PLAN, "Effort operation and target disagree")
         plan = EffortPlan(
             operation=self.operation,
             operation_id=uuid4(),

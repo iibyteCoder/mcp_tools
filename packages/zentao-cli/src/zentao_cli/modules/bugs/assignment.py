@@ -5,6 +5,7 @@ from __future__ import annotations
 from uuid import uuid4
 
 from zentao_cli.domain import BackendName, CommandError
+from zentao_cli.domain.errors import ErrorCode
 from zentao_cli.domain.json import JsonObject
 from zentao_cli.modules.bugs.enums import BugOperation, BugVendorField
 from zentao_cli.modules.bugs.field_snapshots import business_fields
@@ -17,7 +18,7 @@ from zentao_cli.modules.bugs.mutation_models import (
 from zentao_cli.modules.bugs.permissions import permission_denied
 from zentao_cli.modules.bugs.ports import BugWritePort
 from zentao_cli.platform.operations.messages import TARGET_CHANGED
-from zentao_cli.platform.operations.models import JournalRecord, OperationError
+from zentao_cli.platform.operations.models import JournalRecord
 from zentao_cli.platform.operations.store import OperationStore
 from zentao_cli.platform.operations.workflow import OperationPipeline
 
@@ -47,7 +48,7 @@ class BugAssignmentService:
     def _supported(self) -> None:
         if self.port.backend_name != BackendName.LEGACY:
             raise CommandError(
-                OperationError.CAPABILITY_UNAVAILABLE,
+                ErrorCode.CAPABILITY_UNAVAILABLE,
                 "当前后端不支持 Bug 指派",
                 details={"backend": self.port.backend_name, "capability": self.operation},
             )
@@ -55,19 +56,19 @@ class BugAssignmentService:
     async def actor(self) -> str:
         actor = (await self.port.me()).account
         if not actor:
-            raise CommandError(OperationError.IDENTITY_UNVERIFIED, "无法确认操作账号")
+            raise CommandError(ErrorCode.IDENTITY_UNVERIFIED, "无法确认操作账号")
         return actor
 
     async def snapshot(self, bug_id: int) -> BugAssignmentPrecondition:
         self._supported()
         detail = await self.port.bug(bug_id)
         if detail.id != bug_id:
-            raise CommandError(OperationError.TARGET_MISMATCH, "服务端返回了其他 Bug")
+            raise CommandError(ErrorCode.TARGET_MISMATCH, "服务端返回了其他 Bug")
         assignment_denied = permission_denied(detail.raw.get(BugVendorField.CAN_ASSIGN.value))
         edit_denied = permission_denied(detail.raw.get(BugVendorField.CAN_EDIT.value))
         if assignment_denied or edit_denied:
             raise CommandError(
-                OperationError.PERMISSION_DENIED,
+                ErrorCode.PERMISSION_DENIED,
                 "当前账号没有指派该 Bug 的权限",
             )
         return build_assignment_precondition(detail)
@@ -88,7 +89,7 @@ class BugAssignmentService:
 
     async def precondition(self, plan: BugAssignmentPlan) -> None:
         if await self.snapshot(plan.target_id) != plan.before:
-            raise CommandError(OperationError.PLAN_STALE, TARGET_CHANGED)
+            raise CommandError(ErrorCode.PLAN_STALE, TARGET_CHANGED)
 
     async def prepare(self, plan: BugAssignmentPlan, record: JournalRecord) -> None:
         return None

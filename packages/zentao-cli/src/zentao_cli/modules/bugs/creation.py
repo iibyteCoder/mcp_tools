@@ -16,6 +16,7 @@ from zentao_cli.domain import (
     BackendName,
     CommandError,
 )
+from zentao_cli.domain.errors import ErrorCode
 from zentao_cli.domain.json import JsonObject, parse_json_object
 from zentao_cli.modules.bugs.constants import MAX_CREATE_SCAN
 from zentao_cli.modules.bugs.creation_discovery import assignables_with_evidence
@@ -52,7 +53,6 @@ from zentao_cli.modules.bugs.mutation_models import EvidenceFile
 from zentao_cli.modules.bugs.ports import BugFormPort, BugReadPort, BugWritePort
 from zentao_cli.platform.operations.models import (
     JournalRecord,
-    OperationError,
     require_current_schema,
 )
 from zentao_cli.platform.operations.store import OperationStore
@@ -90,7 +90,7 @@ class BugCreateService:
     def _supported(self) -> None:
         if self.port.backend_name != BackendName.LEGACY:
             raise CommandError(
-                OperationError.CAPABILITY_UNAVAILABLE,
+                ErrorCode.CAPABILITY_UNAVAILABLE,
                 "当前后端不支持创建 Bug",
                 details={
                     "backend": self.port.backend_name,
@@ -176,7 +176,7 @@ class BugCreateService:
             except Exception as error:  # transport/permission/business error
                 last_error = error
         raise CommandError(
-            OperationError.PRECONDITION_FAILED,
+            ErrorCode.PRECONDITION_FAILED,
             "无法确认同标题 Bug 是否已存在；已停止创建，未发起任何写入",
             details={
                 "operation_id": operation_id,
@@ -204,7 +204,7 @@ class BugCreateService:
         except CommandError as error:
             # Nothing was submitted yet: the plan stays valid for a retry.
             raise CommandError(
-                OperationError.NOT_SUBMITTED,
+                ErrorCode.NOT_SUBMITTED,
                 "图片上传未成功；未创建 Bug",
                 details={
                     "operation_id": record["operation_id"],
@@ -230,10 +230,10 @@ class BugCreateService:
         if files:
             uid = self._album_uid
             if uid is None:
-                raise CommandError(OperationError.INVALID_RECORD, "缺少本次上传会话，不能创建 Bug")
+                raise CommandError(ErrorCode.INVALID_RECORD, "缺少本次上传会话，不能创建 Bug")
             uploaded = [item["id"] for item in record.get("uploaded", [])]
             if len(uploaded) != len(files):
-                raise CommandError(OperationError.INVALID_RECORD, "已上传图片数量与计划不一致")
+                raise CommandError(ErrorCode.INVALID_RECORD, "已上传图片数量与计划不一致")
             document["uid"] = uid
             document["images"] = uploaded
         response = await self.port.create_bug(document)
@@ -335,7 +335,7 @@ class BugCreateService:
     def _record(self, target: JournalRecord | str) -> JournalRecord:
         record = self.store.read(target) if isinstance(target, str) else target
         if record is None or record["operation"] != BugOperation.CREATE:
-            raise CommandError(OperationError.NOT_FOUND, "未找到当前范围内的创建操作")
+            raise CommandError(ErrorCode.NOT_FOUND, "未找到当前范围内的创建操作")
         return record
 
 

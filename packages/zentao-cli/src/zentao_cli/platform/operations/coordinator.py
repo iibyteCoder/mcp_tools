@@ -5,11 +5,10 @@ from __future__ import annotations
 from collections.abc import Awaitable, Callable
 
 from zentao_cli.domain import CommandError
-from zentao_cli.domain.errors import ExitCode, VendorRejectedError
+from zentao_cli.domain.errors import ErrorCode, ExitCode, VendorRejectedError
 from zentao_cli.domain.json import JsonObject
 from zentao_cli.platform.operations.models import (
     JournalRecord,
-    OperationError,
     OperationState,
     RecoveryAction,
     StepKind,
@@ -51,7 +50,7 @@ class MutationCoordinator:
             # no resend. The journal keeps the rejection so ops verify agrees.
             self._save(record, step, StepState.REJECTED)
             raise CommandError(
-                OperationError.API_ERROR,
+                ErrorCode.API_ERROR,
                 f"禅道拒绝本次写入：{error}",
                 exit_code=ExitCode.API,
                 details={
@@ -69,14 +68,14 @@ class MutationCoordinator:
         except Exception as error:
             self._save(record, step, StepState.UNKNOWN)
             raise CommandError(
-                OperationError.OUTCOME_UNKNOWN,
+                ErrorCode.OUTCOME_UNKNOWN,
                 "写入已尝试，回读失败；不得自动重发",
                 details=self._details(record, type(error).__name__),
             ) from None
         if result is None:
             self._save(record, step, StepState.UNKNOWN)
             code = (
-                OperationError.OUTCOME_UNKNOWN if error_type else OperationError.VERIFICATION_FAILED
+                ErrorCode.OUTCOME_UNKNOWN if error_type else ErrorCode.VERIFICATION_FAILED
             )
             raise CommandError(
                 code,
@@ -99,7 +98,7 @@ class MutationCoordinator:
         if result is None:
             self._save(record, step, StepState.UNKNOWN)
             raise CommandError(
-                OperationError.OUTCOME_UNKNOWN,
+                ErrorCode.OUTCOME_UNKNOWN,
                 "尚不能验证此操作；未重发任何写请求",
                 details=self._details(record, None),
             )

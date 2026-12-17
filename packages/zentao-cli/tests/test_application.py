@@ -107,7 +107,7 @@ class FakeGateway:
         return {"status": "success"}
 
 
-def _intent(mode: ResolveMode, *, confirm: int | None = None) -> ResolveIntent:
+def _intent(mode: ResolveMode) -> ResolveIntent:
     return ResolveIntent(
         bug_id=70455,
         mode=mode,
@@ -115,7 +115,6 @@ def _intent(mode: ResolveMode, *, confirm: int | None = None) -> ResolveIntent:
         build="trunk",
         assigned_to="alice",
         comment="修复完成",
-        confirm=confirm,
     )
 
 

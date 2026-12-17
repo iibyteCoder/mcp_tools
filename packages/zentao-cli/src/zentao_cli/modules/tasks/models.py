@@ -7,7 +7,6 @@ from pydantic import Field
 
 from zentao_cli.domain.access import DomainModel
 from zentao_cli.domain.capabilities import Permission
-from zentao_cli.platform.operations.workflow import TargetedPlan
 
 from .enums import TaskOperation, TaskStatus
 
@@ -69,20 +68,6 @@ class TaskPrecondition(DomainModel):
     form: dict[str, str]
     multiple: bool = False
     # Write-engine bookkeeping: a commented write is only proven by a new history
-    # row, so the snapshot carries the bounded action list. Plans frozen before
-    # this field existed stay readable because it defaults to empty.
+    # row, so the snapshot carries the bounded action list; snapshots without one
+    # start from an empty history.
     actions: tuple[TaskAction, ...] = ()
-
-
-class TaskEffects(DomainModel):
-    expected_status: TaskStatus | None = None
-    expected_remaining: Decimal | None = Field(default=None, ge=0, allow_inf_nan=False)
-    status: str = "Waiting task with positive consumed and remaining becomes doing"
-    remaining: str = "Waiting + zero consumed + unchanged remaining uses estimate"
-
-
-class TaskPlan(TargetedPlan[TaskPrecondition]):
-    schema_version: Literal["zentao-cli.task-plan/v1"] = "zentao-cli.task-plan/v1"
-    operation: Literal[TaskOperation.EDIT] = TaskOperation.EDIT
-    payload: TaskEdit
-    effects: TaskEffects

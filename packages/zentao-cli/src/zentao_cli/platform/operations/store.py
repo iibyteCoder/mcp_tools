@@ -10,12 +10,12 @@ from filelock import FileLock
 from pydantic import ValidationError
 
 from zentao_cli.domain import CommandError
+from zentao_cli.domain.errors import ErrorCode
 from zentao_cli.domain.json import JsonObject
 from zentao_cli.files import write_json_atomic
 from zentao_cli.platform.digests import content_digest
 from zentao_cli.platform.operations.models import (
     JournalRecord,
-    OperationError,
     OperationJournal,
     OperationState,
 )
@@ -43,11 +43,11 @@ class OperationStore:
                 path.read_text(encoding="utf-8")
             ).serialized()
         except (ValidationError, json.JSONDecodeError) as error:
-            raise CommandError(OperationError.INVALID_RECORD, "操作记录结构或状态无效") from error
+            raise CommandError(ErrorCode.INVALID_RECORD, "操作记录结构或状态无效") from error
         if value.get("scope") != self.scope or value.get("operation_id") != str(UUID(operation_id)):
-            raise CommandError(OperationError.SCOPE_MISMATCH, "操作记录与当前身份不匹配")
+            raise CommandError(ErrorCode.SCOPE_MISMATCH, "操作记录与当前身份不匹配")
         if content_digest(value["plan"]) != value["plan_digest"]:
-            raise CommandError(OperationError.INPUT_CHANGED, "操作记录中的计划校验失败")
+            raise CommandError(ErrorCode.INPUT_CHANGED, "操作记录中的计划校验失败")
         return value
 
     def save(self, record: JournalRecord) -> None:
@@ -57,13 +57,13 @@ class OperationStore:
     def create(self, operation_id: str, operation: str, plan: JsonObject) -> JournalRecord:
         if sanitize_external(plan) != plan:
             raise CommandError(
-                OperationError.INVALID_PLAN, "计划包含需要脱敏的字段，不能安全保存为可执行记录"
+                ErrorCode.INVALID_PLAN, "计划包含需要脱敏的字段，不能安全保存为可执行记录"
             )
         existing = self.read(operation_id)
         digest = content_digest(plan)
         if existing:
             if existing["plan_digest"] != digest or existing["operation"] != operation:
-                raise CommandError(OperationError.INPUT_CHANGED, "同一操作 ID 的计划已变化")
+                raise CommandError(ErrorCode.INPUT_CHANGED, "同一操作 ID 的计划已变化")
             return existing
         record: JournalRecord = {
             "operation_id": operation_id,

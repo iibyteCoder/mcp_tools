@@ -9,6 +9,7 @@ Writing a Bug is a separate module (``creation.py``).
 from __future__ import annotations
 
 from zentao_cli.domain import ApiError, BackendName, CommandError
+from zentao_cli.domain.errors import ErrorCode
 from zentao_cli.modules.bugs.constants import (
     DEFAULT_BUG_TYPE,
     DEFAULT_BUG_VERSION,
@@ -27,7 +28,6 @@ from zentao_cli.modules.bugs.creation_policy import (
 from zentao_cli.modules.bugs.enums import AssigneeEvidence, BugFormError, BugOperation
 from zentao_cli.modules.bugs.ports import BugFormPort
 from zentao_cli.modules.catalog.models import PersonReference
-from zentao_cli.platform.operations.models import OperationError
 
 _ASSIGNEES_FIELD = "assignees"
 
@@ -56,7 +56,7 @@ class BugCreationService:
     def _supported(self) -> None:
         if self._port.backend_name != BackendName.LEGACY:
             raise CommandError(
-                OperationError.CAPABILITY_UNAVAILABLE,
+                ErrorCode.CAPABILITY_UNAVAILABLE,
                 "当前后端不支持 Bug 创建表单选项发现",
                 details={
                     "backend": self._port.backend_name,

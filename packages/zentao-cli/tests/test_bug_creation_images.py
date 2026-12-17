@@ -10,6 +10,7 @@ import httpx
 import pytest
 
 from zentao_cli.domain import CommandError, IdentitySummary
+from zentao_cli.domain.errors import ErrorCode
 from zentao_cli.modules.bugs.adapters.content import (
     image_paragraphs,
     render_html_with_images,
@@ -31,7 +32,6 @@ from zentao_cli.modules.bugs.models import (
     BugSummary,
 )
 from zentao_cli.modules.catalog.models import EntityReference, PersonReference
-from zentao_cli.platform.operations.models import OperationError
 from zentao_cli.platform.operations.store import OperationStore
 
 PRODUCT_ID = 62
@@ -234,7 +234,7 @@ async def test_upload_failure_before_submit_reports_not_submitted(tmp_path) -> N
     with pytest.raises(CommandError) as error:
         await flow.apply(plan)
 
-    assert error.value.code == OperationError.NOT_SUBMITTED
+    assert error.value.code == ErrorCode.NOT_SUBMITTED
     assert gateway.writes == 0
     assert error.value.details.get("bug_created") is False
 
@@ -331,7 +331,7 @@ async def test_missing_attachment_makes_readback_unknown_and_never_resends(
 
     with pytest.raises(CommandError) as error:
         await flow.apply(plan)
-    assert error.value.code == OperationError.OUTCOME_UNKNOWN
+    assert error.value.code == ErrorCode.OUTCOME_UNKNOWN
     assert gateway.writes == 1
 
     with pytest.raises(CommandError):
