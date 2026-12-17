@@ -4,9 +4,7 @@ from __future__ import annotations
 
 from uuid import uuid4
 
-from zentao_cli.domain import BackendName, CommandError
-from zentao_cli.domain.errors import ErrorCode
-from zentao_cli.domain.json import JsonObject
+from zentao_cli.domain import BackendName, CommandError, ErrorCode, JsonObject
 from zentao_cli.modules.bugs.enums import BugOperation, BugVendorField
 from zentao_cli.modules.bugs.field_snapshots import business_fields
 from zentao_cli.modules.bugs.models import BugDetail
@@ -17,10 +15,7 @@ from zentao_cli.modules.bugs.mutation_models import (
 )
 from zentao_cli.modules.bugs.permissions import permission_denied
 from zentao_cli.modules.bugs.ports import BugWritePort
-from zentao_cli.platform.operations.messages import TARGET_CHANGED
-from zentao_cli.platform.operations.models import JournalRecord
-from zentao_cli.platform.operations.store import OperationStore
-from zentao_cli.platform.operations.workflow import OperationPipeline
+from zentao_cli.platform import TARGET_CHANGED, JournalRecord, OperationPipeline, OperationStore
 
 
 def build_assignment_precondition(detail: BugDetail) -> BugAssignmentPrecondition:

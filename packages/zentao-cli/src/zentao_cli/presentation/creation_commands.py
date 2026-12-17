@@ -7,14 +7,15 @@ from pathlib import Path
 import click
 
 from zentao_cli.application import ZentaoApplication
-from zentao_cli.modules.bugs.constants import (
+from zentao_cli.modules.bugs import (
     BUG_PRIORITY_MAX,
     BUG_PRIORITY_MIN,
     BUG_SEVERITY_MAX,
     BUG_SEVERITY_MIN,
+    BugCreateDraft,
+    BugCreationOptions,
 )
-from zentao_cli.modules.bugs.creation_models import BugCreateDraft, BugCreationOptions
-from zentao_cli.platform.operations.models import OperationResult
+from zentao_cli.platform import OperationResult
 
 from .context import AppContext
 from .execution import execute

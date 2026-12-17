@@ -20,7 +20,7 @@ from zentao_cli.modules.bugs.creation_discovery import BugCreationService
 from zentao_cli.modules.bugs.creation_models import BugFormOptions
 from zentao_cli.modules.bugs.enums import AssigneeEvidence, BugPriority, BugSeverity
 from zentao_cli.modules.catalog.models import PersonReference
-from zentao_cli.presentation import cli
+from zentao_cli.presentation.cli import cli
 
 # Shapes captured from the live ZenTao 12.4.2 form endpoints (20261215).
 FIELD_OPTIONS = {

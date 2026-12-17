@@ -7,22 +7,17 @@ from collections.abc import Mapping
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from zentao_cli.adapters.http import (
+from zentao_cli.adapters import (
     CONTENT_TYPE_HEADER,
     FORM_CONTENT_TYPE,
     JSON_MEDIA_TYPE,
+    LegacySessionPort,
     decode_json,
     decode_legacy_envelope,
     raise_http,
     utf8_form,
 )
-from zentao_cli.adapters.ports import LegacySessionPort
-from zentao_cli.domain import (
-    ApiError,
-    CommandError,
-)
-from zentao_cli.domain.errors import ErrorCode
-from zentao_cli.domain.json import JsonObject
+from zentao_cli.domain import ApiError, CommandError, ErrorCode, JsonObject
 from zentao_cli.modules.bugs.adapters.content import (
     render_html_with_images,
     web_root,

@@ -2,7 +2,7 @@
 
 import click
 
-from zentao_cli.rendering.table import render_table
+from zentao_cli.rendering import render_table
 
 from .models import EffortListResult
 

@@ -21,8 +21,8 @@ from zentao_cli.modules.bugs.models import (
     BugLifecycle,
     HistoryChange,
 )
-from zentao_cli.modules.catalog.models import EntityReference, PersonReference
-from zentao_cli.platform.vendor import integer, records
+from zentao_cli.modules.catalog import EntityReference, PersonReference
+from zentao_cli.platform import integer, records
 
 
 def _text(value: Any) -> str:

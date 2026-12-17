@@ -1,3 +1,5 @@
-from .cli import AppContext, cli, main
+"""Public CLI entry point for zentao-cli."""
 
-__all__ = ["AppContext", "cli", "main"]
+from .cli import main
+
+__all__ = ["main"]

@@ -9,8 +9,7 @@ from typing import Protocol
 import httpx
 from pydantic import JsonValue
 
-from zentao_cli.domain import BackendCapabilities, BackendState, DownloadResult
-from zentao_cli.domain.json import JsonObject
+from zentao_cli.domain import BackendCapabilities, BackendState, DownloadResult, JsonObject
 
 
 class IdentityPort(Protocol):

@@ -2,13 +2,8 @@
 
 from __future__ import annotations
 
-from zentao_cli.adapters.http import decode_legacy_envelope
-from zentao_cli.adapters.ports import LegacySessionPort
-from zentao_cli.domain import (
-    CommandError,
-)
-from zentao_cli.domain.errors import ErrorCode
-from zentao_cli.domain.json import JsonObject
+from zentao_cli.adapters import LegacySessionPort, decode_legacy_envelope
+from zentao_cli.domain import CommandError, ErrorCode, JsonObject
 
 
 class LegacyCatalogAdapter:

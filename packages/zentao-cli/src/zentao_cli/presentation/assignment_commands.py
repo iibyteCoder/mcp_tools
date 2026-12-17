@@ -7,7 +7,7 @@ from pathlib import Path
 import click
 
 from zentao_cli.application import ZentaoApplication
-from zentao_cli.platform.operations.models import OperationResult
+from zentao_cli.platform import OperationResult
 
 from .context import AppContext
 from .execution import execute

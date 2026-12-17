@@ -9,7 +9,7 @@ from zentao_cli.modules.bugs.comments import CommentWorkflow
 from zentao_cli.modules.bugs.creation import BugCreateService
 from zentao_cli.modules.bugs.enums import BugOperation
 from zentao_cli.modules.bugs.resolution import BugResolutionService
-from zentao_cli.platform.operations import OperationRegistry
+from zentao_cli.platform import OperationRegistry
 
 
 @dataclass(frozen=True)

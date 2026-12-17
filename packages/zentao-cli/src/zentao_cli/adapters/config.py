@@ -13,9 +13,14 @@ import keyring
 import tomli_w
 from platformdirs import user_config_path
 
-from zentao_cli.domain import BackendName, ConfigurationError, Profile, normalize_base_url
-from zentao_cli.domain.access import CredentialSource
-from zentao_cli.domain.limits import DEFAULT_TIMEOUT
+from zentao_cli.domain import (
+    DEFAULT_TIMEOUT,
+    BackendName,
+    ConfigurationError,
+    CredentialSource,
+    Profile,
+    normalize_base_url,
+)
 
 CONFIG_ENV = "ZENTAO_CONFIG_DIR"
 PASSWORD_ENV = "ZENTAO_PASSWORD"

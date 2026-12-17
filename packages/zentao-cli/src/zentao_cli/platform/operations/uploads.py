@@ -10,9 +10,7 @@ from __future__ import annotations
 from collections.abc import Awaitable, Callable, Sequence
 from uuid import uuid4
 
-from zentao_cli.domain import CommandError
-from zentao_cli.domain.errors import ErrorCode
-from zentao_cli.domain.json import JsonObject, parse_json_object
+from zentao_cli.domain import CommandError, ErrorCode, JsonObject, parse_json_object
 from zentao_cli.platform.operations.models import (
     JournalRecord,
     OperationState,

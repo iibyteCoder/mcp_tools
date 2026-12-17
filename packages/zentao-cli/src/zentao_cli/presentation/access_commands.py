@@ -7,10 +7,14 @@ import sys
 
 import click
 
-from zentao_cli.application.access import authentication_report
-from zentao_cli.application.diagnostics import AuthenticationReport, ServerReport, StoredCredential
-from zentao_cli.application.facade import ZentaoApplication
-from zentao_cli.domain.json import JsonObject
+from zentao_cli.application import (
+    AuthenticationReport,
+    ServerReport,
+    StoredCredential,
+    ZentaoApplication,
+    authentication_report,
+)
+from zentao_cli.domain import JsonObject
 
 from .context import AppContext
 from .execution import access_service, execute, execute_async, execute_local

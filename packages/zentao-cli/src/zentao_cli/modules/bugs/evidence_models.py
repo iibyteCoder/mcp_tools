@@ -2,7 +2,7 @@ from pathlib import Path
 
 from pydantic import Field, field_validator, model_validator
 
-from zentao_cli.domain.access import BackendName, DomainModel
+from zentao_cli.domain import BackendName, DomainModel
 from zentao_cli.modules.bugs.enums import BugExportDirectory, BugExportDocument, BugExportSchema
 
 

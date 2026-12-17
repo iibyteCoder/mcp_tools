@@ -3,8 +3,8 @@
 import click
 
 from zentao_cli.application import ZentaoApplication
-from zentao_cli.domain.json import JsonObject, parse_json_object
-from zentao_cli.modules.catalog.builds import BuildQuery
+from zentao_cli.domain import JsonObject, parse_json_object
+from zentao_cli.modules.catalog import BuildQuery
 
 from .context import AppContext
 from .execution import execute

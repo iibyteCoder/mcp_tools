@@ -21,6 +21,16 @@ composition -> typed services + platform operations registry
 - 厂商业务 JSON 只在各模块 adapter 中解释；Bug 的 detail/content 位于 `modules/bugs/adapters/`。领域模型保存稳定投影和明确的 raw 源事实。
 - response/error/stream、递归安全外送和原子文件提交各只有一个实现来源；不保留 v1 转换或兼容层。
 
+## 包公共面（`__init__.py`）
+
+- 公共面单位是架构包（与 `tests/test_architecture.py` 的 `_package_node` 一致）：`zentao_cli`（root）、`domain`、`application`、`adapters`、`platform`、`modules.bugs`、`modules.catalog`、`modules.efforts`、`modules.tasks`、`workflows.daily`、`rendering`、`bootstrap`、`presentation` 共 13 个门面。每个门面的 `__init__.py` 只做三件事：模块 docstring、从包内模块 `from .<mod> import ...` 重导出、`__all__`；不写函数、类或其它逻辑。
+- `__all__` = 被其他架构包在 `src` 中实际 import 的名字（AST 门禁校验「每个导出名都有跨包消费者」）；root 额外保留 README 架构节（README.md:307）的 3 个公开名 `CommandError`、`CommandResult`、`__version__`。
+- `src` 跨架构包 import 只走门面：`from zentao_cli.<arch> import <name>`（同一目标包合并）；包内模块之间可继续深导入/相对导入。顶层单文件模块 `files`、`security`、`version`、`composition` 没有 `__init__`，保持 `from zentao_cli.<module> import ...`。
+- 子包是内部实现：`platform.operations`、`modules.bugs.adapters`、`modules.catalog.adapters` 与 `modules` 的 `__init__.py` 只留 docstring；它们的名字由父架构包门面导出（如 `from zentao_cli.platform import OperationRegistry`、`from zentao_cli.modules.bugs import BugGateway`）。
+- 门面不得导出与直属子模块/子包同名的名字（遮蔽）：`presentation` 只导出 `main`（`cli` 命令组归 `zentao_cli.presentation.cli`）；`adapters.probe` 模块改名为 `probing.py`，门面导出函数 `probe`。
+- `tests/` 是白盒豁免：可以直接 deep import 内部模块（如 `from zentao_cli.presentation.cli import cli`、`from zentao_cli.adapters.probing import probe`）；`from zentao_cli.presentation import cli` 不再是命令组。
+- 规则由 `tests/test_architecture.py` 的 6 条 AST 门禁锁定：跨包 import 必须走门面、门面导出名必须被跨包消费、门面不遮蔽子模块、内部 init 仅 docstring、门面 init 只 re-export、跨包用名必须在目标门面 `__all__` 中。
+
 ## Legacy 12.4.2 路由
 
 - 冷认证：`api-getsessionid.json` + `user-login.json` + 只读 `my-profile.json` 验证

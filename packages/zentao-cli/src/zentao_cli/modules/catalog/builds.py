@@ -4,8 +4,7 @@ from __future__ import annotations
 
 from pydantic import Field, model_validator
 
-from zentao_cli.domain.access import DomainModel
-from zentao_cli.domain.errors import CommandError, ErrorCode
+from zentao_cli.domain import CommandError, DomainModel, ErrorCode
 
 
 class BuildReference(DomainModel):

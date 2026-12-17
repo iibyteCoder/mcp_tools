@@ -1,50 +1,89 @@
-"""Small public domain interface for zentao-cli."""
+"""Public domain interface: shared models, errors, limits and capabilities."""
 
-from zentao_cli.domain.access import (
+from .access import (
     AuthenticationMethod,
     AuthenticationState,
     BackendName,
     BackendState,
+    CredentialSource,
+    DomainModel,
     IdentitySummary,
     ProbeResult,
     Profile,
     normalize_base_url,
 )
-from zentao_cli.domain.capabilities import BackendCapabilities
-from zentao_cli.domain.errors import (
+from .capabilities import (
+    LEGACY_CAPABILITIES,
+    REST_CAPABILITIES,
+    UNKNOWN_CAPABILITIES,
+    BackendCapabilities,
+    OperationCapability,
+    Permission,
+    capabilities_for_backend,
+)
+from .errors import (
     ApiError,
     AuthenticationError,
     CommandError,
     ConfigurationError,
-    ErrorPayload,
+    ErrorCode,
+    ExitCode,
     ExportError,
     SessionExpiredError,
+    VendorRejectedError,
     ZentaoError,
 )
-from zentao_cli.domain.evidence import (
-    DownloadResult,
+from .evidence import DownloadResult
+from .json import JsonObject, parse_json_object, parse_json_value
+from .limits import (
+    DEFAULT_CONCURRENCY,
+    DEFAULT_PAGE_SIZE,
+    DEFAULT_TIMEOUT,
+    MAX_CONCURRENCY,
+    MAX_PAGE_SIZE,
+    RAW_MAX_BYTES,
+    TIMEOUT_MIN,
 )
-from zentao_cli.domain.results import CommandResult, ResponseMeta
+from .results import CommandResult
 
 __all__ = [
-    "AuthenticationMethod",
-    "AuthenticationState",
-    "BackendName",
-    "BackendState",
-    "IdentitySummary",
-    "ProbeResult",
-    "Profile",
-    "normalize_base_url",
-    "BackendCapabilities",
     "ApiError",
     "AuthenticationError",
+    "AuthenticationMethod",
+    "AuthenticationState",
+    "BackendCapabilities",
+    "BackendName",
+    "BackendState",
     "CommandError",
-    "ConfigurationError",
-    "ErrorPayload",
-    "ExportError",
-    "SessionExpiredError",
-    "ZentaoError",
-    "DownloadResult",
     "CommandResult",
-    "ResponseMeta",
+    "ConfigurationError",
+    "CredentialSource",
+    "DEFAULT_CONCURRENCY",
+    "DEFAULT_PAGE_SIZE",
+    "DEFAULT_TIMEOUT",
+    "DomainModel",
+    "DownloadResult",
+    "ErrorCode",
+    "ExitCode",
+    "ExportError",
+    "IdentitySummary",
+    "JsonObject",
+    "LEGACY_CAPABILITIES",
+    "MAX_CONCURRENCY",
+    "MAX_PAGE_SIZE",
+    "OperationCapability",
+    "Permission",
+    "ProbeResult",
+    "Profile",
+    "RAW_MAX_BYTES",
+    "REST_CAPABILITIES",
+    "SessionExpiredError",
+    "TIMEOUT_MIN",
+    "UNKNOWN_CAPABILITIES",
+    "VendorRejectedError",
+    "ZentaoError",
+    "capabilities_for_backend",
+    "normalize_base_url",
+    "parse_json_object",
+    "parse_json_value",
 ]

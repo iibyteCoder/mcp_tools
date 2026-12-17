@@ -7,7 +7,7 @@ from jinja2 import Environment, PackageLoader, StrictUndefined
 from zentao_cli.modules.bugs.enums import BugExportDocument
 from zentao_cli.modules.bugs.labels import FIELD_LABELS, RESOLUTION_LABELS
 from zentao_cli.modules.bugs.models import BugAction, BugDetail
-from zentao_cli.modules.catalog.models import EntityReference, PersonReference
+from zentao_cli.modules.catalog import EntityReference, PersonReference
 
 
 def _person(person: PersonReference | None) -> str:

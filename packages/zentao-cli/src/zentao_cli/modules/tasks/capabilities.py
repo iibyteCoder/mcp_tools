@@ -1,7 +1,6 @@
 """Offline implementation inventory; permissions require object inspection."""
 
-from zentao_cli.domain.access import BackendName
-from zentao_cli.domain.capabilities import OperationCapability
+from zentao_cli.domain import BackendName, OperationCapability
 
 from .enums import TaskOperation
 

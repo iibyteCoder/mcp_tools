@@ -11,8 +11,13 @@ from urllib.parse import urlencode
 import httpx
 from pydantic import JsonValue
 
-from zentao_cli.domain import ApiError, AuthenticationError, DownloadResult, SessionExpiredError
-from zentao_cli.domain.json import JsonObject
+from zentao_cli.domain import (
+    ApiError,
+    AuthenticationError,
+    DownloadResult,
+    JsonObject,
+    SessionExpiredError,
+)
 from zentao_cli.files import write_stream_atomic
 
 DOWNLOAD_CHUNK_SIZE = 256 * 1024

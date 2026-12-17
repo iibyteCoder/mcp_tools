@@ -4,9 +4,8 @@ from __future__ import annotations
 
 import click
 
-from zentao_cli.domain import CommandError
-from zentao_cli.domain.errors import ErrorCode
-from zentao_cli.platform.operations.models import OperationResult
+from zentao_cli.domain import CommandError, ErrorCode
+from zentao_cli.platform import OperationResult
 
 from .context import AppContext
 from .execution import execute_local
@@ -20,7 +19,7 @@ def register_capabilities(system: click.Group) -> None:
     @capabilities.command("list")
     @click.pass_obj
     def list_capabilities(context: AppContext) -> None:
-        from zentao_cli.application.capabilities import capability_catalog
+        from zentao_cli.application import capability_catalog
 
         execute_local(
             context,
@@ -32,7 +31,7 @@ def register_capabilities(system: click.Group) -> None:
     @click.argument("operation")
     @click.pass_obj
     def show_capability(context: AppContext, operation: str) -> None:
-        from zentao_cli.application.capabilities import capability_catalog
+        from zentao_cli.application import capability_catalog
 
         def run() -> OperationResult:
             for item in capability_catalog():

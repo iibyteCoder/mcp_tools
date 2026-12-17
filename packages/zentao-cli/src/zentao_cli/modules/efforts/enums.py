@@ -2,7 +2,7 @@
 
 from enum import StrEnum
 
-from zentao_cli.domain.errors import ErrorCode
+from zentao_cli.domain import ErrorCode
 
 
 class EffortOperation(StrEnum):

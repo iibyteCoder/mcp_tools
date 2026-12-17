@@ -7,9 +7,9 @@ from pathlib import Path
 import click
 
 from zentao_cli.application import ZentaoApplication
-from zentao_cli.domain.json import parse_json_object
-from zentao_cli.modules.bugs.mutation_models import CommentPlan
-from zentao_cli.platform.operations.models import OperationResult
+from zentao_cli.domain import parse_json_object
+from zentao_cli.modules.bugs import CommentPlan
+from zentao_cli.platform import OperationResult
 
 from .context import AppContext
 from .execution import execute

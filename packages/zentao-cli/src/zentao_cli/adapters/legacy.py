@@ -19,13 +19,13 @@ from zentao_cli.adapters.http import (
     utf8_form,
 )
 from zentao_cli.domain import (
+    LEGACY_CAPABILITIES,
     ApiError,
     AuthenticationError,
     BackendState,
     DownloadResult,
+    JsonObject,
 )
-from zentao_cli.domain.capabilities import LEGACY_CAPABILITIES
-from zentao_cli.domain.json import JsonObject
 
 
 class LegacySessionBackend(HttpBackend):

@@ -14,17 +14,20 @@ from zentao_cli.application.ports import (
     RuntimeFactoryPort,
     SessionVaultPort,
 )
-from zentao_cli.domain import AuthenticationError, Profile
-from zentao_cli.domain.access import (
+from zentao_cli.domain import (
+    DEFAULT_CONCURRENCY,
+    UNKNOWN_CAPABILITIES,
+    AuthenticationError,
     AuthenticationMethod,
+    BackendCapabilities,
     CredentialSource,
     DomainModel,
     IdentitySummary,
+    JsonObject,
     ProbeResult,
+    Profile,
+    parse_json_object,
 )
-from zentao_cli.domain.capabilities import UNKNOWN_CAPABILITIES, BackendCapabilities
-from zentao_cli.domain.json import JsonObject, parse_json_object
-from zentao_cli.domain.limits import DEFAULT_CONCURRENCY
 
 
 class ConfigurationCheck(DomainModel):

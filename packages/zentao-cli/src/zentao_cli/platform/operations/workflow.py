@@ -13,10 +13,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field
 
-from zentao_cli.domain import CommandError
-from zentao_cli.domain.access import DomainModel
-from zentao_cli.domain.errors import ErrorCode
-from zentao_cli.domain.json import JsonObject, parse_json_object
+from zentao_cli.domain import CommandError, DomainModel, ErrorCode, JsonObject, parse_json_object
 from zentao_cli.platform.operations.coordinator import MutationCoordinator
 from zentao_cli.platform.operations.models import (
     JournalRecord,

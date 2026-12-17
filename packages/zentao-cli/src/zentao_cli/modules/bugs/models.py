@@ -8,9 +8,8 @@ from typing import Any
 
 from pydantic import Field, model_validator
 
-from zentao_cli.domain.access import DomainModel
-from zentao_cli.domain.limits import DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE
-from zentao_cli.modules.catalog.models import EntityReference, PersonReference
+from zentao_cli.domain import DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, DomainModel
+from zentao_cli.modules.catalog import EntityReference, PersonReference
 
 
 class BugScope(StrEnum):

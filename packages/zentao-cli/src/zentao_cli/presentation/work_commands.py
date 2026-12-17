@@ -10,29 +10,33 @@ from typing import TYPE_CHECKING, ParamSpec, TypeVar
 
 import click
 
-from zentao_cli.domain.json import JsonObject
-from zentao_cli.modules.efforts.models import EffortInput
-from zentao_cli.modules.tasks.enums import TaskWriteAction
-from zentao_cli.modules.tasks.limits import DEFAULT_TASK_LIMIT, MAX_TASKS_PER_PROJECT
-from zentao_cli.modules.tasks.write_models import (
+from zentao_cli.domain import JsonObject
+from zentao_cli.modules.efforts import EffortInput
+from zentao_cli.modules.tasks import (
     DATE_FORMAT,
+    DEFAULT_TASK_LIMIT,
+    FIELD_SPECS,
     MAX_PRIORITY,
+    MAX_TASKS_PER_PROJECT,
     MIN_PRIORITY,
     ZERO_HOURS,
+    FieldKind,
+    FieldSpec,
+    TaskWriteAction,
     TaskWritePatch,
+    action_spec,
 )
-from zentao_cli.modules.tasks.write_specs import FIELD_SPECS, FieldKind, FieldSpec, action_spec
-from zentao_cli.platform.operations.models import OperationResult
+from zentao_cli.platform import OperationResult
 from zentao_cli.presentation.context import AppContext
 from zentao_cli.presentation.execution import execute
 from zentao_cli.presentation.plan_output import (
     ensure_output_available,
     write_plan,
 )
-from zentao_cli.workflows.daily.models import ExportFormat
+from zentao_cli.workflows.daily import ExportFormat
 
 if TYPE_CHECKING:
-    from zentao_cli.application.facade import ZentaoApplication
+    from zentao_cli.application import ZentaoApplication
 
 P = ParamSpec("P")
 R = TypeVar("R")

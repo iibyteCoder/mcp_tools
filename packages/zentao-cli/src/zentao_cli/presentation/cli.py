@@ -11,14 +11,28 @@ import click
 from db_cli_kit.stdio import enforce_utf8_stdio
 
 from zentao_cli import __version__
-from zentao_cli.domain import BackendName, CommandError, CommandResult, Profile
-from zentao_cli.domain.errors import ErrorCode
-from zentao_cli.domain.limits import DEFAULT_CONCURRENCY, MAX_CONCURRENCY, TIMEOUT_MIN
-from zentao_cli.modules.bugs import rendering as bug_rendering
-from zentao_cli.modules.catalog.rendering import render_catalog
-from zentao_cli.modules.efforts import rendering as effort_rendering
-from zentao_cli.modules.tasks import rendering as task_rendering
-from zentao_cli.workflows.daily import rendering as daily_rendering
+from zentao_cli.domain import (
+    DEFAULT_CONCURRENCY,
+    MAX_CONCURRENCY,
+    TIMEOUT_MIN,
+    BackendName,
+    CommandError,
+    CommandResult,
+    ErrorCode,
+    Profile,
+)
+from zentao_cli.modules.bugs import render_create as bug_render_create
+from zentao_cli.modules.bugs import render_export as bug_render_export
+from zentao_cli.modules.bugs import render_list as bug_render_list
+from zentao_cli.modules.bugs import render_options as bug_render_options
+from zentao_cli.modules.bugs import render_resolution as bug_render_resolution
+from zentao_cli.modules.bugs import render_view as bug_render_view
+from zentao_cli.modules.catalog import render_catalog
+from zentao_cli.modules.efforts import render_list as effort_render_list
+from zentao_cli.modules.tasks import render_list as task_render_list
+from zentao_cli.modules.tasks import render_show as task_render_show
+from zentao_cli.workflows.daily import render_export as daily_render_export
+from zentao_cli.workflows.daily import render_show as daily_render_show
 
 from .access_commands import register_access
 from .assignment_commands import register_assignment
@@ -221,19 +235,19 @@ register_work(project_group, work_group)
 for command_name in ("project.project.list", "product.product.list", "project.build.list"):
     register_renderer(command_name, partial(render_catalog, command_name))
 for command_name, renderer in {
-    "qa.bug.list": bug_rendering.render_list,
-    "qa.bug.show": bug_rendering.render_view,
-    "qa.bug.export": bug_rendering.render_export,
-    "qa.bug.options": bug_rendering.render_options,
-    "qa.bug.create": bug_rendering.render_create,
-    "qa.bug.resolve": bug_rendering.render_resolution,
+    "qa.bug.list": bug_render_list,
+    "qa.bug.show": bug_render_view,
+    "qa.bug.export": bug_render_export,
+    "qa.bug.options": bug_render_options,
+    "qa.bug.create": bug_render_create,
+    "qa.bug.resolve": bug_render_resolution,
     "system.profile.list": render_profiles,
-    "project.task.list": task_rendering.render_list,
-    "project.task.show": task_rendering.render_show,
-    "project.task.inspect": task_rendering.render_show,
-    "work.effort.list": effort_rendering.render_list,
-    "work.daily.show": daily_rendering.render_show,
-    "work.daily.export": daily_rendering.render_export,
+    "project.task.list": task_render_list,
+    "project.task.show": task_render_show,
+    "project.task.inspect": task_render_show,
+    "work.effort.list": effort_render_list,
+    "work.daily.show": daily_render_show,
+    "work.daily.export": daily_render_export,
 }.items():
     register_renderer(command_name, renderer)
 

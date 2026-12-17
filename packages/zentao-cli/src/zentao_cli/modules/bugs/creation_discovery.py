@@ -8,8 +8,7 @@ Writing a Bug is a separate module (``creation.py``).
 
 from __future__ import annotations
 
-from zentao_cli.domain import ApiError, BackendName, CommandError
-from zentao_cli.domain.errors import ErrorCode
+from zentao_cli.domain import ApiError, BackendName, CommandError, ErrorCode
 from zentao_cli.modules.bugs.constants import (
     DEFAULT_BUG_TYPE,
     DEFAULT_BUG_VERSION,
@@ -27,7 +26,7 @@ from zentao_cli.modules.bugs.creation_policy import (
 )
 from zentao_cli.modules.bugs.enums import AssigneeEvidence, BugFormError, BugOperation
 from zentao_cli.modules.bugs.ports import BugFormPort
-from zentao_cli.modules.catalog.models import PersonReference
+from zentao_cli.modules.catalog import PersonReference
 
 _ASSIGNEES_FIELD = "assignees"
 

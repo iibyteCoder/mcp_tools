@@ -5,8 +5,7 @@ from typing import Literal
 
 from pydantic import Field
 
-from zentao_cli.domain.access import DomainModel
-from zentao_cli.domain.capabilities import Permission
+from zentao_cli.domain import DomainModel, Permission
 
 from .enums import TaskOperation, TaskStatus
 

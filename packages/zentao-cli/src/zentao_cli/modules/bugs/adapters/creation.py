@@ -8,19 +8,18 @@ from typing import Any, Final, cast
 
 from pydantic import JsonValue
 
-from zentao_cli.adapters.http import (
+from zentao_cli.adapters import (
     CONTENT_TYPE_HEADER,
     FORM_CONTENT_TYPE,
+    BackendPort,
+    LegacySessionBackend,
+    LegacySessionPort,
     decode_json,
     decode_legacy_envelope,
     raise_http,
     utf8_form,
 )
-from zentao_cli.adapters.legacy import LegacySessionBackend
-from zentao_cli.adapters.ports import BackendPort, LegacySessionPort
-from zentao_cli.domain import ApiError, CommandError
-from zentao_cli.domain.errors import ErrorCode
-from zentao_cli.domain.json import JsonObject
+from zentao_cli.domain import ApiError, CommandError, ErrorCode, JsonObject
 from zentao_cli.modules.bugs.adapters.content import (
     image_paragraphs,
     select_options,
@@ -43,7 +42,7 @@ from zentao_cli.modules.bugs.creation_models import (
 )
 from zentao_cli.modules.bugs.creation_policy import capped
 from zentao_cli.modules.bugs.enums import BugCreateError
-from zentao_cli.modules.catalog.models import PersonReference
+from zentao_cli.modules.catalog import PersonReference
 
 _MODULES_FIELD: Final = "modules"
 # The vendor names the Bug type list "categories"; the domain calls it types.

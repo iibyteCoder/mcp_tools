@@ -9,7 +9,7 @@ from typing import Any, Protocol
 from zentao_cli.domain import BackendCapabilities, DownloadResult, IdentitySummary, Profile
 from zentao_cli.modules.bugs.creation_models import BugFormOptions
 from zentao_cli.modules.bugs.models import BugDetail, BugQuery, BugSummary
-from zentao_cli.modules.catalog.models import PersonReference
+from zentao_cli.modules.catalog import PersonReference
 
 
 class BugReadPort(Protocol):

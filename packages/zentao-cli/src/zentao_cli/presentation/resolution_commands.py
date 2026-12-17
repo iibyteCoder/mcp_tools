@@ -8,8 +8,8 @@ import click
 from pydantic import ValidationError
 
 from zentao_cli.application import ZentaoApplication
-from zentao_cli.modules.bugs.resolution_models import Resolution, ResolveIntent, ResolveMode
-from zentao_cli.platform.operations.models import OperationResult
+from zentao_cli.modules.bugs import Resolution, ResolveIntent, ResolveMode
+from zentao_cli.platform import OperationResult
 
 from .context import AppContext
 from .execution import execute

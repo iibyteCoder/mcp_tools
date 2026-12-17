@@ -7,8 +7,7 @@ import json
 from pathlib import Path
 from typing import Protocol
 
-from zentao_cli.domain import DownloadResult, Profile
-from zentao_cli.domain.access import BackendName
+from zentao_cli.domain import BackendName, DownloadResult, Profile
 from zentao_cli.files import replace_with_retry
 from zentao_cli.modules.bugs.constants import EXPORT_ATTACHMENT_ATTEMPTS
 from zentao_cli.modules.bugs.documents import render_bug_documents

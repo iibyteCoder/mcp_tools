@@ -10,12 +10,12 @@ from pathlib import Path
 import pytest
 
 from zentao_cli.adapters.gateway import ZentaoGateway as ZentaoClient
-from zentao_cli.adapters.probe import probe
+from zentao_cli.adapters.probing import probe
 from zentao_cli.domain import Profile
-from zentao_cli.modules.bugs.adapters import BugGateway
+from zentao_cli.modules.bugs import BugGateway
 from zentao_cli.modules.bugs.evidence import export_bug
 from zentao_cli.modules.bugs.models import BugQuery
-from zentao_cli.modules.catalog.adapters import CatalogGateway
+from zentao_cli.modules.catalog import CatalogGateway
 from zentao_cli.modules.catalog.builds import BuildQuery
 
 

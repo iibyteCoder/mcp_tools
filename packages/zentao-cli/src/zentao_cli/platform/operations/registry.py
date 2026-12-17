@@ -6,8 +6,7 @@ from typing import Protocol
 
 from pydantic import ValidationError
 
-from zentao_cli.domain.errors import CommandError, ErrorCode
-from zentao_cli.domain.json import JsonObject
+from zentao_cli.domain import CommandError, ErrorCode, JsonObject
 from zentao_cli.platform.digests import content_digest
 from zentao_cli.platform.operations.models import (
     JournalRecord,

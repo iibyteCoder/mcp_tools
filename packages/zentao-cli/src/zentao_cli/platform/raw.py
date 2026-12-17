@@ -8,9 +8,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, JsonValue
 
-from zentao_cli.domain import CommandError
-from zentao_cli.domain.errors import ErrorCode
-from zentao_cli.domain.json import JsonObject, parse_json_value
+from zentao_cli.domain import CommandError, ErrorCode, JsonObject, parse_json_value
 from zentao_cli.security import sanitize_external
 
 _jsonpointer = import_module("jsonpointer")

@@ -4,14 +4,13 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
-from zentao_cli.domain.json import JsonObject, parse_json_object
+from zentao_cli.domain import JsonObject, parse_json_object
 from zentao_cli.modules.bugs.enums import BugVendorField
 from zentao_cli.modules.bugs.models import BugDetail, BugStatus
 from zentao_cli.modules.bugs.permissions import permission_denied
 from zentao_cli.modules.bugs.resolution_models import Resolution, ResolveIntent
-from zentao_cli.modules.catalog.builds import BuildReference
-from zentao_cli.modules.catalog.models import EntityReference
-from zentao_cli.platform.vendor import integer
+from zentao_cli.modules.catalog import BuildReference, EntityReference
+from zentao_cli.platform import integer
 
 
 def allowed_builds(detail: BugDetail) -> tuple[BuildReference, ...]:

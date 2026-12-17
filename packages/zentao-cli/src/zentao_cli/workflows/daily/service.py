@@ -9,9 +9,8 @@ from pathlib import Path
 
 from zentao_cli.domain import CommandError
 from zentao_cli.files import write_json_atomic
-from zentao_cli.modules.efforts.service import EffortService
-from zentao_cli.modules.tasks.limits import MAX_TASKS_PER_PROJECT
-from zentao_cli.modules.tasks.service import TaskService
+from zentao_cli.modules.efforts import EffortService
+from zentao_cli.modules.tasks import MAX_TASKS_PER_PROJECT, TaskService
 from zentao_cli.security import sanitize_external
 
 from .limits import EFFORT_READ_CONCURRENCY, MAX_PROJECTS, MAX_TASKS

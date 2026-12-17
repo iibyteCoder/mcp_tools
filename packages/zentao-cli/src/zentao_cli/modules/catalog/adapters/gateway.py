@@ -4,16 +4,13 @@ from collections.abc import Mapping
 
 from pydantic import JsonValue
 
-from zentao_cli.adapters.gateway import ZentaoGateway
-from zentao_cli.adapters.legacy import LegacySessionBackend
-from zentao_cli.adapters.ports import BackendPort
-from zentao_cli.adapters.rest import RestV1Backend
-from zentao_cli.domain.json import parse_json_object
+from zentao_cli.adapters import BackendPort, LegacySessionBackend, RestV1Backend, ZentaoGateway
+from zentao_cli.domain import parse_json_object
 from zentao_cli.modules.catalog.adapters.legacy import LegacyCatalogAdapter
 from zentao_cli.modules.catalog.adapters.rest import RestCatalogAdapter
 from zentao_cli.modules.catalog.builds import BuildQuery, BuildReference
 from zentao_cli.modules.catalog.models import ProductSummary, ProjectSummary
-from zentao_cli.platform.vendor import AdapterBinding, integer, records, resource_adapter
+from zentao_cli.platform import AdapterBinding, integer, records, resource_adapter
 
 
 def _catalog_records(value: JsonValue) -> list[Mapping[str, object]]:

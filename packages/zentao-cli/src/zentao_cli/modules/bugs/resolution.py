@@ -7,9 +7,7 @@ from uuid import uuid4
 
 from pydantic import JsonValue
 
-from zentao_cli.domain import CommandError
-from zentao_cli.domain.errors import ErrorCode
-from zentao_cli.domain.json import JsonObject
+from zentao_cli.domain import CommandError, ErrorCode, JsonObject
 from zentao_cli.modules.bugs.enums import BugActionType, BugOperation
 from zentao_cli.modules.bugs.field_snapshots import business_fields
 from zentao_cli.modules.bugs.models import BugStatus
@@ -26,12 +24,13 @@ from zentao_cli.modules.bugs.resolution_policy import (
     resolution_facts,
     resolution_permission_denied,
 )
-from zentao_cli.platform.operations.models import (
+from zentao_cli.platform import (
     JournalRecord,
+    OperationPipeline,
+    OperationPlan,
+    OperationStore,
     require_current_schema,
 )
-from zentao_cli.platform.operations.store import OperationStore
-from zentao_cli.platform.operations.workflow import OperationPipeline, OperationPlan
 
 
 class FrozenResolution(OperationPlan):

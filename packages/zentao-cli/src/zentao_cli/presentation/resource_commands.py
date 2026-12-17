@@ -10,10 +10,9 @@ import click
 
 from zentao_cli import __version__
 from zentao_cli.application import ZentaoApplication
-from zentao_cli.domain.json import JsonObject, parse_json_object
-from zentao_cli.domain.limits import RAW_MAX_BYTES
+from zentao_cli.domain import RAW_MAX_BYTES, JsonObject, parse_json_object
 from zentao_cli.files import write_json_atomic
-from zentao_cli.platform.raw import RawView
+from zentao_cli.platform import RawView
 
 from .context import AppContext
 from .execution import execute

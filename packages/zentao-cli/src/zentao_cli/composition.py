@@ -15,37 +15,34 @@ from typing import cast
 import httpx
 from platformdirs import user_data_dir
 
-from zentao_cli.adapters.authentication import (
+from zentao_cli.adapters import (
+    ResolvedCredential,
     SessionVault,
+    ZentaoGateway,
     build_session_vault,
     clear_authentication,
-    store_authentication,
-)
-from zentao_cli.adapters.config import (
-    ResolvedCredential,
     config_path,
     list_profiles,
     load_profile,
+    probe,
     resolve_credential,
     save_profile,
+    store_authentication,
 )
-from zentao_cli.adapters.gateway import ZentaoGateway
-from zentao_cli.adapters.probe import probe
-from zentao_cli.application.access import AccessService
-from zentao_cli.application.facade import ZentaoApplication
-from zentao_cli.application.ports import CredentialPort, SessionVaultPort
-from zentao_cli.application.profiles import ProfileService
-from zentao_cli.application.services import FileService, RawService
-from zentao_cli.bootstrap.bugs import create_bug_services
-from zentao_cli.bootstrap.work import create_work_services
-from zentao_cli.domain import Profile
-from zentao_cli.domain.limits import DEFAULT_CONCURRENCY
-from zentao_cli.modules.bugs.adapters import BugGateway
-from zentao_cli.modules.catalog.adapters import CatalogGateway
-from zentao_cli.modules.catalog.service import CatalogService
-from zentao_cli.platform.digests import content_digest
-from zentao_cli.platform.operations import OperationRegistry, OperationService
-from zentao_cli.platform.operations.store import OperationStore
+from zentao_cli.application import (
+    AccessService,
+    CredentialPort,
+    FileService,
+    ProfileService,
+    RawService,
+    SessionVaultPort,
+    ZentaoApplication,
+)
+from zentao_cli.bootstrap import create_bug_services, create_work_services
+from zentao_cli.domain import DEFAULT_CONCURRENCY, Profile
+from zentao_cli.modules.bugs import BugGateway
+from zentao_cli.modules.catalog import CatalogGateway, CatalogService
+from zentao_cli.platform import OperationRegistry, OperationService, OperationStore, content_digest
 
 
 class ApplicationRuntime:

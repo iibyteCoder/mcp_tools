@@ -2,16 +2,15 @@
 
 from dataclasses import dataclass
 
-from zentao_cli.adapters.gateway import ZentaoGateway
-from zentao_cli.modules.efforts.adapters import LegacyEffortAdapter
-from zentao_cli.modules.efforts.enums import EffortOperation
-from zentao_cli.modules.efforts.service import EffortService
-from zentao_cli.modules.tasks.adapters import LegacyTaskAdapter
-from zentao_cli.modules.tasks.ports import CatalogQueryPort
-from zentao_cli.modules.tasks.service import TaskService
-from zentao_cli.modules.tasks.write_engine import TaskWriteEngine
-from zentao_cli.platform.operations.registry import OperationRegistry
-from zentao_cli.platform.operations.store import OperationStore
+from zentao_cli.adapters import ZentaoGateway
+from zentao_cli.modules.efforts import EffortOperation, EffortService, LegacyEffortAdapter
+from zentao_cli.modules.tasks import (
+    CatalogQueryPort,
+    LegacyTaskAdapter,
+    TaskService,
+    TaskWriteEngine,
+)
+from zentao_cli.platform import OperationRegistry, OperationStore
 from zentao_cli.workflows.daily import DailyService
 
 

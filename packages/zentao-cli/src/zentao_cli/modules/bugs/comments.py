@@ -7,9 +7,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from uuid import uuid4
 
-from zentao_cli.domain import BackendName, CommandError
-from zentao_cli.domain.errors import ErrorCode
-from zentao_cli.domain.json import JsonObject, parse_json_object
+from zentao_cli.domain import BackendName, CommandError, ErrorCode, JsonObject, parse_json_object
 from zentao_cli.modules.bugs.constants import (
     EVIDENCE_EXTENSION,
     MAX_EVIDENCE_BYTES,
@@ -21,14 +19,14 @@ from zentao_cli.modules.bugs.field_snapshots import business_fields
 from zentao_cli.modules.bugs.mutation_models import CommentPlan
 from zentao_cli.modules.bugs.permissions import permission_denied
 from zentao_cli.modules.bugs.ports import BugWritePort
-from zentao_cli.platform.digests import content_digest
-from zentao_cli.platform.operations.models import (
+from zentao_cli.platform import (
     JournalRecord,
+    OperationPipeline,
+    OperationStore,
+    UploadStepRunner,
+    content_digest,
     require_current_schema,
 )
-from zentao_cli.platform.operations.store import OperationStore
-from zentao_cli.platform.operations.uploads import UploadStepRunner
-from zentao_cli.platform.operations.workflow import OperationPipeline
 from zentao_cli.security import sanitize_text
 
 

@@ -6,9 +6,8 @@ from collections.abc import Mapping
 from pathlib import Path
 
 from zentao_cli.application.ports import ConnectionReadPort
-from zentao_cli.domain import ConfigurationError, DownloadResult
-from zentao_cli.domain.json import parse_json_value
-from zentao_cli.platform.raw import RawResult, RawView, shape_raw
+from zentao_cli.domain import ConfigurationError, DownloadResult, parse_json_value
+from zentao_cli.platform import RawResult, RawView, shape_raw
 
 
 class FileService:

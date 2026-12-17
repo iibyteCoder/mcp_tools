@@ -6,7 +6,7 @@ from typing import Literal
 
 from pydantic import Field
 
-from zentao_cli.domain.access import DomainModel
+from zentao_cli.domain import DomainModel
 from zentao_cli.modules.bugs.constants import (
     BUG_PRIORITY_MAX,
     BUG_PRIORITY_MIN,
@@ -23,8 +23,8 @@ from zentao_cli.modules.bugs.enums import (
     BugSeverity,
 )
 from zentao_cli.modules.bugs.mutation_models import EvidenceFile
-from zentao_cli.modules.catalog.models import PersonReference
-from zentao_cli.platform.operations.workflow import OperationPlan
+from zentao_cli.modules.catalog import PersonReference
+from zentao_cli.platform import OperationPlan
 
 
 class FormOption(DomainModel):

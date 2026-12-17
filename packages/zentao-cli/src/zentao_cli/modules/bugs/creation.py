@@ -15,9 +15,10 @@ from zentao_cli.domain import (
     AuthenticationError,
     BackendName,
     CommandError,
+    ErrorCode,
+    JsonObject,
+    parse_json_object,
 )
-from zentao_cli.domain.errors import ErrorCode
-from zentao_cli.domain.json import JsonObject, parse_json_object
 from zentao_cli.modules.bugs.constants import MAX_CREATE_SCAN
 from zentao_cli.modules.bugs.creation_discovery import assignables_with_evidence
 from zentao_cli.modules.bugs.creation_models import (
@@ -51,13 +52,13 @@ from zentao_cli.modules.bugs.models import (
 )
 from zentao_cli.modules.bugs.mutation_models import EvidenceFile
 from zentao_cli.modules.bugs.ports import BugFormPort, BugReadPort, BugWritePort
-from zentao_cli.platform.operations.models import (
+from zentao_cli.platform import (
     JournalRecord,
+    OperationPipeline,
+    OperationStore,
+    UploadStepRunner,
     require_current_schema,
 )
-from zentao_cli.platform.operations.store import OperationStore
-from zentao_cli.platform.operations.uploads import UploadStepRunner
-from zentao_cli.platform.operations.workflow import OperationPipeline
 from zentao_cli.security import sanitize_text
 
 

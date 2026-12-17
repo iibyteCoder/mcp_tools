@@ -8,17 +8,14 @@ from typing import TYPE_CHECKING
 from zentao_cli.application.ports import ConnectionPort
 from zentao_cli.application.services import FileService, RawService
 from zentao_cli.domain import AuthenticationState, BackendCapabilities, IdentitySummary, ProbeResult
-from zentao_cli.modules.bugs.creation_discovery import BugCreationService
-from zentao_cli.modules.bugs.operations import BugOperations
-from zentao_cli.modules.bugs.service import BugQueryService
-from zentao_cli.modules.catalog.service import CatalogService
-from zentao_cli.modules.efforts.service import EffortService
-from zentao_cli.modules.tasks.service import TaskService
-from zentao_cli.modules.tasks.write_engine import TaskWriteEngine
+from zentao_cli.modules.bugs import BugCreationService, BugOperations, BugQueryService
+from zentao_cli.modules.catalog import CatalogService
+from zentao_cli.modules.efforts import EffortService
+from zentao_cli.modules.tasks import TaskService, TaskWriteEngine
 from zentao_cli.workflows.daily import DailyService
 
 if TYPE_CHECKING:
-    from zentao_cli.platform.operations import OperationService
+    from zentao_cli.platform import OperationService
 
 
 @dataclass

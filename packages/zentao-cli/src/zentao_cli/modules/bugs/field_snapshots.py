@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from zentao_cli.domain.json import JsonObject, parse_json_object
+from zentao_cli.domain import JsonObject, parse_json_object
 from zentao_cli.modules.bugs.enums import BugVendorField
 from zentao_cli.modules.bugs.models import BugDetail
 

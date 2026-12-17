@@ -12,23 +12,28 @@ from typing import Final, cast
 import httpx
 from pydantic import JsonValue
 
-from zentao_cli.adapters.gateway import ZentaoGateway
-from zentao_cli.adapters.http import (
+from zentao_cli.adapters import (
     CONTENT_TYPE_HEADER,
     FORM_CONTENT_TYPE,
+    BackendPort,
+    LegacySessionBackend,
+    ZentaoGateway,
     raise_http,
     utf8_form,
 )
-from zentao_cli.adapters.legacy import LegacySessionBackend
-from zentao_cli.adapters.ports import BackendPort
-from zentao_cli.domain import ApiError, BackendState, CommandError
-from zentao_cli.domain.errors import VendorRejectedError
-from zentao_cli.domain.json import JsonObject, parse_json_object
-from zentao_cli.platform.vendor import required_records
+from zentao_cli.domain import (
+    ApiError,
+    BackendState,
+    CommandError,
+    JsonObject,
+    VendorRejectedError,
+    parse_json_object,
+)
+from zentao_cli.platform import required_records
 
-from .enums import TaskActionField, TaskError, TaskField, TaskVendorField, TaskWriteAction
+from .enums import TaskActionField, TaskError, TaskVendorField, TaskWriteAction
 from .limits import DEFAULT_TASK_LIMIT, MAX_TASKS_PER_PROJECT, TASK_PAGE_SIZE
-from .models import Task, TaskAction, TaskEdit, TaskPrecondition
+from .models import Task, TaskAction, TaskPrecondition
 from .write_models import EMPTY_DATE
 from .write_specs import TASK_FORM_FIELDS, action_spec
 
@@ -46,15 +51,6 @@ _FORM_DEFAULTS: Final[Mapping[TaskVendorField, str]] = {
     TaskVendorField.EST_STARTED: EMPTY_DATE,
     TaskVendorField.DEADLINE: EMPTY_DATE,
 }
-
-# TaskEdit field -> vendor key; the v1 edit path keeps its original payload.
-_LEGACY_EDIT_FIELDS: Final[Mapping[TaskField, TaskVendorField]] = {
-    TaskField.NAME: TaskVendorField.NAME,
-    TaskField.ASSIGNED_TO: TaskVendorField.ASSIGNED_TO,
-    TaskField.REMAINING: TaskVendorField.LEFT,
-    TaskField.DESCRIPTION: TaskVendorField.DESC,
-}
-
 
 def rows(value: JsonValue) -> list[JsonObject]:
     return required_records(value, _RECORD_ERROR)
@@ -238,15 +234,6 @@ class LegacyTaskAdapter:
             if len(batch) < TASK_PAGE_SIZE:
                 return result
         raise CommandError(TaskError.READ_LIMIT_EXCEEDED, "Task pagination exceeds bound")
-
-    async def edit(self, task_id: int, before: TaskPrecondition, edit: TaskEdit) -> None:
-        """v1 edit transport: plan-time form plus the unchanged field subset."""
-        fields = dict(before.form)
-        for field, vendor in _LEGACY_EDIT_FIELDS.items():
-            value = getattr(edit, field.key)
-            if value is not None:
-                fields[vendor.value] = str(value)
-        await self.post(TaskWriteAction.EDIT.route(task_id), fields)
 
     async def submit_task_form(
         self,

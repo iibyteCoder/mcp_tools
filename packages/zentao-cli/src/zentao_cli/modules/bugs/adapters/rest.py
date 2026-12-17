@@ -4,14 +4,8 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
-from zentao_cli.adapters.ports import RestSessionPort
-from zentao_cli.domain import (
-    BackendState,
-    CommandError,
-    ConfigurationError,
-)
-from zentao_cli.domain.errors import ErrorCode
-from zentao_cli.domain.json import JsonObject
+from zentao_cli.adapters import RestSessionPort
+from zentao_cli.domain import BackendState, CommandError, ConfigurationError, ErrorCode, JsonObject
 from zentao_cli.modules.bugs.models import BugQuery, BugScope
 
 

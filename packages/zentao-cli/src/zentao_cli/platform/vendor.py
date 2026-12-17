@@ -14,8 +14,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Generic, TypeVar, cast
 
-from zentao_cli.domain import ApiError, ConfigurationError
-from zentao_cli.domain.json import JsonObject
+from zentao_cli.domain import ApiError, ConfigurationError, JsonObject
 from zentao_cli.platform.operations.messages import UNSUPPORTED_BACKEND
 
 _LegacyBackendT = TypeVar("_LegacyBackendT")

@@ -21,9 +21,7 @@ from zentao_cli.application.ports import (
     RuntimeFactoryPort,
     SessionVaultPort,
 )
-from zentao_cli.domain import Profile
-from zentao_cli.domain.capabilities import capabilities_for_backend
-from zentao_cli.domain.limits import DEFAULT_CONCURRENCY
+from zentao_cli.domain import DEFAULT_CONCURRENCY, Profile, capabilities_for_backend
 
 
 class AccessService:

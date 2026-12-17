@@ -1,3 +1,1 @@
-from .gateway import BugGateway
-
-__all__ = ["BugGateway"]
+"""Internal Bug adapters; public names live on zentao_cli.modules.bugs."""

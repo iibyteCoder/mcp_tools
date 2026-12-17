@@ -4,10 +4,10 @@ from collections.abc import Iterable, Mapping
 
 from pydantic import TypeAdapter
 
-from zentao_cli.domain.access import DomainModel
+from zentao_cli.domain import DomainModel
 from zentao_cli.modules.catalog.builds import BuildReference
 from zentao_cli.modules.catalog.models import ProductSummary, ProjectSummary
-from zentao_cli.rendering.table import render_table
+from zentao_cli.rendering import render_table
 
 _PROJECT_COLUMNS: tuple[str, ...] = ("id", "name", "code", "status")
 _PRODUCT_COLUMNS: tuple[str, ...] = ("id", "name", "line", "status")

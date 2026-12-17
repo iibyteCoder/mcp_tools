@@ -263,7 +263,7 @@ zentao-cli --profile company --json work daily export --task-id 123 --date 2026-
   --format markdown --output daily.md
 ```
 
-任务编辑、任务完成、工时新增和本人记录编辑默认生成计划，显式 `--execute` 才执行。`project task edit` 接受 `--name`、`--description-file`、`--assigned-to`、`--pri 1-4`、`--estimate`、`--remaining`、`--real-started`、`--deadline`，并可用 `--comment/--comment-file` 只写一条独立备注；`project task finish` 是终态动作，任务变 `done`、完成备注必填（`--comment` 或 `--comment-file`），完成日期默认当天、`--consumed-hours N` 表示本次新增消耗（默认 0）；`consumed` 是求和后的总值，服务端只认它，完成页的 `currentConsumed` 只是 UI 输入（页面 JS 会在提交前改写为 `base+currentConsumed`），3.3.1 起 CLI 直接提交 `consumed=base+N` 且仍带 `currentConsumed=N`，完成后 `left=0`；完成后只能在禅道侧重新激活。`finish` 只接受 `--assigned-to`，其余字段不是它的参数。两者计划 schema 为 `zentao-cli.task-write/v1`：计划阶段零 POST，apply 前重读快照，回读按补丁值与动作期望校验，目标态已满足时返回 `already_satisfied` 且零 POST，POST 超时先回读不重发；命令不提供 `--status`，状态只能由动作命令改变。旧 `zentao-cli.task-plan/v1` 记录仍可 `ops verify`/`ops resume`。
+任务编辑、任务完成、工时新增和本人记录编辑默认生成计划，显式 `--execute` 才执行。`project task edit` 接受 `--name`、`--description-file`、`--assigned-to`、`--pri 1-4`、`--estimate`、`--remaining`、`--real-started`、`--deadline`，并可用 `--comment/--comment-file` 只写一条独立备注；`project task finish` 是终态动作，任务变 `done`、完成备注必填（`--comment` 或 `--comment-file`），完成日期默认当天、`--consumed-hours N` 表示本次新增消耗（默认 0）；`consumed` 是求和后的总值，服务端只认它，完成页的 `currentConsumed` 只是 UI 输入（页面 JS 会在提交前改写为 `base+currentConsumed`），3.3.1 起 CLI 直接提交 `consumed=base+N` 且仍带 `currentConsumed=N`，完成后 `left=0`；完成后只能在禅道侧重新激活。`finish` 只接受 `--assigned-to`，其余字段不是它的参数。两者计划 schema 为 `zentao-cli.task-write/v1`：计划阶段零 POST，apply 前重读快照，回读按补丁值与动作期望校验，目标态已满足时返回 `already_satisfied` 且零 POST，POST 超时先回读不重发；命令不提供 `--status`，状态只能由动作命令改变。旧 `zentao-cli.task-plan/v1` 记录在 `ops verify`/`ops resume` 时返回 `UNSUPPORTED_RECORD`，请重新生成计划。
 
 `finish` 只改任务的 `consumed`/`left`/`status`，不生成工时记录；需要 effort 行时先 `work effort add --hours N --remaining 0`，再 `finish --consumed-hours 0`，避免重复计数（真机观测：任务 `done` 后补 effort 会刷新 `finishedDate`，故 effort 先行、finish 收尾）。写入后回读不符返回 `WRITE_VERIFICATION_FAILED`：此时 POST 已发出但未能证明全部生效，禁止自动重发；先用 `project task show` 或 `ops show` 只读确认，再用独立授权的动作补齐（如 `work effort add`）。
 
@@ -304,7 +304,7 @@ composition -> typed services + operations registry
 - `rendering/`：与资源无关的共享终端渲染原语（`render_table`）；Bug 证据文档归 `modules/bugs/`。
 - `composition.py`：唯一生产组装入口。
 
-根包只公开 `CommandResult`、`CommandError` 和版本；内部 adapter 不作为稳定 Python 兼容接口。
+根包只公开 `CommandResult`、`CommandError` 和版本；内部 adapter 不作为稳定 Python 兼容接口。各架构包的公共面是 `__init__.py` 的 `__all__`，跨包 import 只走门面；规则见 [ZENTAO.md](ZENTAO.md) 的「包公共面（`__init__.py`）」一节。
 
 共享机制暂不并入 `libs/db-cli-kit`：`files.py` 的 `write_json_atomic` 以同目录硬链接实现 no-overwrite，而流式写入按 `.part` 覆盖并在 Windows 占用时短退避重试；kit 的 `AtomicJsonStore` 是加进程锁的 JSON 对象读改写，两者的锁与错误语义不同。profile 是保留未知键的 TOML 文档，凭据键为 `name:account@base_url` 复合键并需要四态来源与 Session 文件缓存降级，也不匹配 `KeyringSecretStore` 的名单值键模型。本轮只统一 `JsonObject` 类型别名（`domain/json.py`）；如后续要求收敛到 kit，需单独立项处理锁、错误码与持久化契约。
 

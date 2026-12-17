@@ -10,7 +10,7 @@ from zentao_cli.adapters.legacy import LegacySessionBackend
 from zentao_cli.domain import CommandError
 from zentao_cli.modules.bugs.adapters.detail import build_bug_detail
 from zentao_cli.modules.bugs.adapters.legacy import LegacyBugAdapter
-from zentao_cli.presentation import cli
+from zentao_cli.presentation.cli import cli
 
 
 def test_comment_command_exposes_plan_and_file_input() -> None:

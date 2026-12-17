@@ -2,8 +2,8 @@
 
 import click
 
-from zentao_cli.domain.json import parse_json_object
-from zentao_cli.rendering.table import render_table
+from zentao_cli.domain import parse_json_object
+from zentao_cli.rendering import render_table
 
 from .models import Task, TaskListResult
 

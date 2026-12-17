@@ -1,7 +1,6 @@
 """Offline declaration of implemented Bug operations, not an authorization claim."""
 
-from zentao_cli.domain.access import BackendName
-from zentao_cli.domain.capabilities import OperationCapability
+from zentao_cli.domain import BackendName, OperationCapability
 from zentao_cli.modules.bugs.constants import (
     BUG_CREATE_FORM_FIELDS,
     EVIDENCE_EXTENSION,

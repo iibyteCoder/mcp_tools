@@ -12,11 +12,12 @@ from zentao_cli.domain import (
     AuthenticationError,
     CommandError,
     ConfigurationError,
+    ErrorCode,
+    ExitCode,
     ExportError,
     SessionExpiredError,
     ZentaoError,
 )
-from zentao_cli.domain.errors import ErrorCode, ExitCode
 from zentao_cli.security import sanitize_text
 
 

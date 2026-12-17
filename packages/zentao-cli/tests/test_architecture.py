@@ -47,6 +47,34 @@ PRESENTATION = "zentao_cli.presentation"
 RENDERING = "zentao_cli.rendering"
 WORKFLOWS = "zentao_cli.workflows"
 
+# W13 public surface: 13 architecture packages own a facade ``__init__``; four
+# package inits are internal markers (docstring-only) and never a public face.
+PACKAGE_FACADES: tuple[str, ...] = (
+    "zentao_cli",
+    "zentao_cli.domain",
+    "zentao_cli.application",
+    "zentao_cli.adapters",
+    "zentao_cli.platform",
+    "zentao_cli.modules.bugs",
+    "zentao_cli.modules.catalog",
+    "zentao_cli.modules.efforts",
+    "zentao_cli.modules.tasks",
+    "zentao_cli.workflows.daily",
+    "zentao_cli.rendering",
+    "zentao_cli.bootstrap",
+    "zentao_cli.presentation",
+)
+INTERNAL_PACKAGE_INITS: tuple[str, ...] = (
+    "zentao_cli.modules",
+    "zentao_cli.platform.operations",
+    "zentao_cli.modules.bugs.adapters",
+    "zentao_cli.modules.catalog.adapters",
+)
+# Root facade keeps the README-documented public names (README.md:307).
+ROOT_PUBLIC_NAMES: frozenset[str] = frozenset(
+    {"CommandError", "CommandResult", "__version__"}
+)
+
 # W8d ruling: the only presentation module allowed to import the composition root.
 PRESENTATION_COMPOSITION_ENTRY = "zentao_cli.presentation.execution"
 
@@ -614,7 +642,9 @@ def test_tasks_scope_uses_the_catalog_query_port(sources) -> None:
         if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef))
     }
     assert methods == {"projects"}
-    assert "zentao_cli.modules.catalog.models" in _module_targets(
+    # W13: the catalog package is imported through its facade; the target still
+    # belongs to ``zentao_cli.modules.catalog`` (same architecture package).
+    assert "zentao_cli.modules.catalog" in _module_targets(
         sources, "zentao_cli.modules.tasks.ports"
     )
 
@@ -637,8 +667,17 @@ def test_tasks_scope_uses_the_catalog_query_port(sources) -> None:
     assert any("CatalogQueryPort" in annotation for annotation in annotations)
 
     work_targets = _module_targets(sources, "zentao_cli.bootstrap.work")
-    assert "zentao_cli.modules.tasks.ports" in work_targets
-    assert "zentao_cli.modules.catalog.service" not in work_targets
+    # W13: ``CatalogQueryPort`` is re-exported by the tasks facade, so the
+    # bootstrap imports it by name from ``zentao_cli.modules.tasks``.
+    work_tree = ast.parse(sources["zentao_cli.bootstrap.work"][2])
+    work_task_names = {
+        alias.name
+        for node in work_tree.body
+        if isinstance(node, ast.ImportFrom) and node.module == "zentao_cli.modules.tasks"
+        for alias in node.names
+    }
+    assert "CatalogQueryPort" in work_task_names
+    assert not any(_under(target, "zentao_cli.modules.catalog") for target in work_targets)
 
 
 def test_bug_creation_adapter_reads_policy_instead_of_service(sources) -> None:
@@ -666,7 +705,14 @@ def test_daily_package_init_only_exports(sources) -> None:
         for node in init_tree.body
         if isinstance(node, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef))
     ]
-    assert _module_exports(sources, "zentao_cli.workflows.daily") == ("DailyService",)
+    # W13: the facade exports every name another architecture package uses.
+    assert set(_module_exports(sources, "zentao_cli.workflows.daily")) == {
+        "CAPABILITIES",
+        "DailyService",
+        "ExportFormat",
+        "render_export",
+        "render_show",
+    }
     assert "zentao_cli.workflows.daily.service" in _module_targets(
         sources, "zentao_cli.workflows.daily"
     )
@@ -735,3 +781,199 @@ def test_public_cli_surface_is_frozen() -> None:
     assert len(_command_paths(cli, [])) == 63
     assert tuple(output._renderers) == EXPECTED_RENDERERS
     assert len(output._renderers) == 16
+
+
+# ------------------------------------------------ W13 unified package facades
+
+
+def _is_internal_module(module: str) -> bool:
+    return module == "zentao_cli" or module.startswith("zentao_cli.")
+
+
+def _facade_consumers(
+    sources: dict[str, tuple[bool, str, str]],
+) -> dict[str, dict[str, list[str]]]:
+    """Names imported from each facade by another architecture package."""
+    consumers: dict[str, dict[str, list[str]]] = {facade: {} for facade in PACKAGE_FACADES}
+    for module, (is_init, label, source) in sorted(sources.items()):
+        source_node = _package_node(module)
+        for node in ast.walk(ast.parse(source)):
+            if not isinstance(node, ast.ImportFrom):
+                continue
+            base = _resolve_relative(module, is_init, node.level, node.module or "")
+            if base not in consumers or base == source_node:
+                continue
+            for alias in node.names:
+                consumers[base].setdefault(alias.name, []).append(f"{label}:{node.lineno}")
+    return consumers
+
+
+def _direct_child_modules(
+    sources: dict[str, tuple[bool, str, str]], facade: str
+) -> set[str]:
+    """Direct child module and package names of ``facade`` (``.py`` files or dirs)."""
+    children: set[str] = set()
+    prefix = facade + "."
+    for module in sources:
+        if module != facade and module.startswith(prefix):
+            children.add(module[len(prefix) :].split(".")[0])
+    return children
+
+
+def test_cross_package_imports_use_package_facade(sources) -> None:
+    """Every src import crossing an architecture package targets the target facade itself."""
+    problems: list[str] = []
+    for module, (is_init, label, source) in sorted(sources.items()):
+        source_node = _package_node(module)
+        for target, line in _imported_targets(ast.parse(source), module, is_init):
+            if not _is_internal_module(target):
+                continue
+            target_node = _package_node(target)
+            if target_node == source_node:
+                continue
+            if target != target_node:
+                problems.append(f"{label}:{line}: {module} -> {target}")
+    assert problems == [], (
+        "Cross-package imports must go through the target package facade:\n"
+        + "\n".join(problems)
+    )
+
+
+def test_package_facades_export_only_consumed_names(sources) -> None:
+    """Each facade ``__all__`` name is consumed by another architecture package."""
+    consumers = _facade_consumers(sources)
+    problems: list[str] = []
+    for facade in PACKAGE_FACADES:
+        exported = _module_exports(sources, facade)
+        if not exported:
+            problems.append(f"{facade}: missing or empty __all__")
+            continue
+        if len(set(exported)) != len(exported):
+            duplicates = sorted({name for name in exported if exported.count(name) > 1})
+            problems.append(f"{facade}: duplicate __all__ names {duplicates}")
+        allowed = set(consumers[facade])
+        if facade == "zentao_cli":
+            allowed |= ROOT_PUBLIC_NAMES
+            if set(exported) != ROOT_PUBLIC_NAMES:
+                problems.append(
+                    f"{facade}: root public surface must be {sorted(ROOT_PUBLIC_NAMES)}, "
+                    f"got {list(exported)}"
+                )
+        for name in exported:
+            if name not in allowed:
+                problems.append(
+                    f"{facade}.{name}: exported but not imported by another architecture package"
+                )
+    assert problems == [], (
+        "Facade __all__ may only contain cross-package consumed names (plus root public names):\n"
+        + "\n".join(problems)
+    )
+
+
+def test_package_facades_do_not_shadow_submodules(sources) -> None:
+    """A facade must never export a name equal to one of its direct submodules."""
+    problems: list[str] = []
+    for facade in PACKAGE_FACADES:
+        children = _direct_child_modules(sources, facade)
+        for name in _module_exports(sources, facade):
+            if name in children:
+                problems.append(f"{facade}.{name}: exported name shadows a direct child module")
+    _assert_clean(problems)
+
+
+def test_non_facade_inits_are_markers(sources) -> None:
+    """The four internal package inits are docstring-only markers (no imports/logic)."""
+    package_inits = {module for module, (is_init, _, _) in sources.items() if is_init}
+    assert package_inits == set(PACKAGE_FACADES) | set(INTERNAL_PACKAGE_INITS)
+    problems: list[str] = []
+    for internal in INTERNAL_PACKAGE_INITS:
+        _, label, source = sources[internal]
+        for node in ast.parse(source).body:
+            is_marker = (
+                isinstance(node, ast.Expr)
+                and isinstance(node.value, ast.Constant)
+                and isinstance(node.value.value, str)
+            )
+            if not is_marker:
+                problems.append(f"{label}:{node.lineno}: {type(node).__name__} in internal init")
+    assert problems == [], (
+        "Internal package inits must be docstring-only markers:\n" + "\n".join(problems)
+    )
+
+
+def test_facade_inits_only_reexport(sources) -> None:
+    """Facade inits contain only a docstring, re-export imports and ``__all__``."""
+    problems: list[str] = []
+    for facade in PACKAGE_FACADES:
+        _, label, source = sources[facade]
+        tree = ast.parse(source)
+        imported: set[str] = set()
+        all_seen = False
+        for index, node in enumerate(tree.body):
+            if (
+                isinstance(node, ast.Expr)
+                and isinstance(node.value, ast.Constant)
+                and isinstance(node.value.value, str)
+            ):
+                if index != 0:
+                    problems.append(f"{label}:{node.lineno}: docstring is not the first statement")
+                continue
+            if isinstance(node, ast.ImportFrom):
+                imported.update(alias.asname or alias.name for alias in node.names)
+                continue
+            if (
+                isinstance(node, ast.Assign)
+                and len(node.targets) == 1
+                and isinstance(node.targets[0], ast.Name)
+                and node.targets[0].id == "__all__"
+            ):
+                all_seen = True
+                continue
+            problems.append(f"{label}:{node.lineno}: {type(node).__name__} is not a re-export")
+        if not all_seen:
+            problems.append(f"{label}: missing __all__ assignment")
+        elif imported != set(_module_exports(sources, facade)):
+            problems.append(
+                f"{label}: re-exported names {sorted(imported)} != __all__ "
+                f"{sorted(_module_exports(sources, facade))}"
+            )
+    assert problems == [], (
+        "Facade inits may only contain a docstring, re-export imports and __all__:\n"
+        + "\n".join(problems)
+    )
+
+
+def test_cross_package_names_are_declared_in_facade_all(sources) -> None:
+    """A name imported across packages must be declared in the target facade ``__all__``."""
+    all_names = {facade: set(_module_exports(sources, facade)) for facade in PACKAGE_FACADES}
+    problems: list[str] = []
+    for module, (is_init, label, source) in sorted(sources.items()):
+        source_node = _package_node(module)
+        for node in ast.walk(ast.parse(source)):
+            if not isinstance(node, ast.ImportFrom):
+                continue
+            base = _resolve_relative(module, is_init, node.level, node.module or "")
+            if not _is_internal_module(base):
+                continue
+            target_node = _package_node(base)
+            if target_node == source_node:
+                continue
+            if base in sources and not sources[base][0]:
+                continue  # top-level single-file module: files/security/version/composition
+            if target_node not in all_names:
+                problems.append(
+                    f"{label}:{node.lineno}: {module} imports internal package {base} directly"
+                )
+                continue
+            for alias in node.names:
+                if alias.name == "*":
+                    problems.append(f"{label}:{node.lineno}: star import from {base}")
+                elif alias.name not in all_names[target_node]:
+                    problems.append(
+                        f"{label}:{node.lineno}: {module} imports {alias.name} from {base}, "
+                        f"not declared in {target_node}.__all__"
+                    )
+    assert problems == [], (
+        "Cross-package imported names must be declared in the target facade __all__:\n"
+        + "\n".join(problems)
+    )

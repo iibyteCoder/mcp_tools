@@ -9,13 +9,13 @@ from pydantic import JsonValue
 
 from zentao_cli.adapters.http import HttpBackend, decode_json, raise_http
 from zentao_cli.domain import (
+    REST_CAPABILITIES,
     ApiError,
     AuthenticationError,
     BackendState,
     DownloadResult,
+    JsonObject,
 )
-from zentao_cli.domain.capabilities import REST_CAPABILITIES
-from zentao_cli.domain.json import JsonObject
 
 
 class RestV1Backend(HttpBackend):

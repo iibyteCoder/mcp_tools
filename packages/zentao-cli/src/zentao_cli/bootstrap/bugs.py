@@ -4,16 +4,18 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from zentao_cli.modules.bugs.adapters import BugGateway
-from zentao_cli.modules.bugs.assignment import BugAssignmentService
-from zentao_cli.modules.bugs.comments import CommentWorkflow
-from zentao_cli.modules.bugs.creation import BugCreateService
-from zentao_cli.modules.bugs.creation_discovery import BugCreationService
-from zentao_cli.modules.bugs.operations import BugOperations, register_bug_operations
-from zentao_cli.modules.bugs.resolution import BugResolutionService
-from zentao_cli.modules.bugs.service import BugQueryService
-from zentao_cli.platform.operations.registry import OperationRegistry
-from zentao_cli.platform.operations.store import OperationStore
+from zentao_cli.modules.bugs import (
+    BugAssignmentService,
+    BugCreateService,
+    BugCreationService,
+    BugGateway,
+    BugOperations,
+    BugQueryService,
+    BugResolutionService,
+    CommentWorkflow,
+    register_bug_operations,
+)
+from zentao_cli.platform import OperationRegistry, OperationStore
 
 
 @dataclass(frozen=True)

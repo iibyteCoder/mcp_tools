@@ -6,7 +6,7 @@ from pathlib import Path
 
 import click
 
-from zentao_cli.domain.json import JsonObject
+from zentao_cli.domain import JsonObject
 from zentao_cli.files import write_json_atomic
 
 PLAN_OUTPUT_EXISTS = "计划输出文件已存在，请使用新路径"

@@ -20,12 +20,12 @@ from zentao_cli.domain import (
     AuthenticationState,
     BackendCapabilities,
     BackendState,
+    CredentialSource,
     DownloadResult,
     IdentitySummary,
     ProbeResult,
     Profile,
 )
-from zentao_cli.domain.access import CredentialSource
 
 ReadResult = TypeVar("ReadResult")
 

@@ -5,17 +5,14 @@ from collections.abc import AsyncIterator, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
-from zentao_cli.adapters.gateway import ZentaoGateway
-from zentao_cli.adapters.legacy import LegacySessionBackend
-from zentao_cli.adapters.ports import BackendPort
-from zentao_cli.adapters.rest import RestV1Backend
+from zentao_cli.adapters import BackendPort, LegacySessionBackend, RestV1Backend, ZentaoGateway
 from zentao_cli.domain import (
     ApiError,
     BackendCapabilities,
     DownloadResult,
     IdentitySummary,
+    JsonObject,
 )
-from zentao_cli.domain.json import JsonObject
 from zentao_cli.modules.bugs.adapters.creation import (
     build_assignables,
     build_form_options,
@@ -34,8 +31,8 @@ from zentao_cli.modules.bugs.models import (
     BugSummary,
     Page,
 )
-from zentao_cli.modules.catalog.models import PersonReference
-from zentao_cli.platform.vendor import AdapterBinding, integer, records, resource_adapter
+from zentao_cli.modules.catalog import PersonReference
+from zentao_cli.platform import AdapterBinding, integer, records, resource_adapter
 
 
 def _bug_summary(raw: Mapping[str, Any]) -> BugSummary:

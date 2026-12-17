@@ -33,7 +33,8 @@ from click.testing import CliRunner
 from zentao_cli.adapters.config import CredentialSource, ResolvedCredential
 from zentao_cli.composition import ApplicationRuntime
 from zentao_cli.domain import Profile
-from zentao_cli.presentation import cli, execution
+from zentao_cli.presentation import execution
+from zentao_cli.presentation.cli import cli
 
 _BASE_ARGS = [
     "--json",

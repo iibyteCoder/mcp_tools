@@ -15,16 +15,15 @@ from uuid import uuid4
 
 from pydantic import JsonValue
 
-from zentao_cli.domain import CommandError
-from zentao_cli.domain.errors import ErrorCode
-from zentao_cli.domain.json import JsonObject, parse_json_object
-from zentao_cli.platform.operations.messages import AT_LEAST_ONE_FIELD, TARGET_CHANGED
-from zentao_cli.platform.operations.models import (
+from zentao_cli.domain import CommandError, ErrorCode, JsonObject, parse_json_object
+from zentao_cli.platform import (
+    AT_LEAST_ONE_FIELD,
+    TARGET_CHANGED,
     JournalRecord,
+    OperationPipeline,
     OperationResult,
+    OperationStore,
 )
-from zentao_cli.platform.operations.store import OperationStore
-from zentao_cli.platform.operations.workflow import OperationPipeline
 
 from .enums import TaskError, TaskOperation, TaskVendorField, TaskWriteAction, TaskWriteOutcome
 from .models import TaskAction, TaskPrecondition

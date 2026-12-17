@@ -8,8 +8,7 @@ from pathlib import Path
 
 from pydantic import Field, model_validator
 
-from zentao_cli.domain.access import DomainModel
-from zentao_cli.domain.json import JsonObject
+from zentao_cli.domain import DomainModel, JsonObject
 from zentao_cli.modules.bugs.evidence import export_bug, export_bugs
 from zentao_cli.modules.bugs.evidence_models import BatchFailure, ExportResult
 from zentao_cli.modules.bugs.models import BugQuery, BugSummary

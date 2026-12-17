@@ -6,9 +6,9 @@ from typing import Literal
 
 from pydantic import Field
 
-from zentao_cli.domain.access import DomainModel
-from zentao_cli.modules.tasks.models import TaskPrecondition
-from zentao_cli.platform.operations.workflow import TargetedPlan
+from zentao_cli.domain import DomainModel
+from zentao_cli.modules.tasks import TaskPrecondition
+from zentao_cli.platform import TargetedPlan
 
 from .enums import EffortOperation
 

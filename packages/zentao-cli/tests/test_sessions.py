@@ -22,9 +22,9 @@ from zentao_cli.adapters.config import CredentialSource, ResolvedCredential
 from zentao_cli.adapters.gateway import ZentaoGateway
 from zentao_cli.composition import access_service
 from zentao_cli.domain import Profile, SessionExpiredError
-from zentao_cli.modules.bugs.adapters import BugGateway
+from zentao_cli.modules.bugs import BugGateway
 from zentao_cli.modules.bugs.models import BugQuery
-from zentao_cli.modules.catalog.adapters import CatalogGateway
+from zentao_cli.modules.catalog import CatalogGateway
 
 
 class MemorySessionVault:

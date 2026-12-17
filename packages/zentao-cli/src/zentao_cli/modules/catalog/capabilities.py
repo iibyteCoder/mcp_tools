@@ -2,8 +2,7 @@
 
 from enum import StrEnum
 
-from zentao_cli.domain.access import BackendName
-from zentao_cli.domain.capabilities import OperationCapability
+from zentao_cli.domain import BackendName, OperationCapability
 
 
 class CatalogOperation(StrEnum):

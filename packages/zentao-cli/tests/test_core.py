@@ -21,20 +21,20 @@ from pydantic import ValidationError
 from zentao_cli.adapters.config import list_profiles, load_profile, normalize_base_url, save_profile
 from zentao_cli.adapters.gateway import ZentaoGateway as ZentaoClient
 from zentao_cli.adapters.http import decode_legacy_envelope
-from zentao_cli.adapters.probe import probe
+from zentao_cli.adapters.probing import probe
 from zentao_cli.application.facade import ZentaoApplication
 from zentao_cli.application.services import RawService
 from zentao_cli.domain import ApiError, ConfigurationError, ExportError, Profile
-from zentao_cli.modules.bugs.adapters import BugGateway
+from zentao_cli.modules.bugs import BugGateway
 from zentao_cli.modules.bugs.adapters.content import file_references, html_to_markdown
 from zentao_cli.modules.bugs.adapters.detail import build_bug_detail
 from zentao_cli.modules.bugs.documents import render_bug_documents
 from zentao_cli.modules.bugs.evidence import export_bug, export_bugs
 from zentao_cli.modules.bugs.models import BugQuery, BugScope, BugStatus
 from zentao_cli.modules.bugs.service import BugQueryService
-from zentao_cli.modules.catalog.adapters import CatalogGateway
+from zentao_cli.modules.catalog import CatalogGateway
 from zentao_cli.modules.catalog.builds import BuildQuery
-from zentao_cli.presentation import cli
+from zentao_cli.presentation.cli import cli
 
 
 def _envelope(data: dict[str, Any]) -> httpx.Response:

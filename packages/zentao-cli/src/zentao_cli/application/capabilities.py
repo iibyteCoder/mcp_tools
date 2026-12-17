@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from zentao_cli.domain.capabilities import OperationCapability
-from zentao_cli.modules.bugs.capabilities import CAPABILITIES as BUG_CAPABILITIES
-from zentao_cli.modules.catalog.capabilities import CAPABILITIES as CATALOG_CAPABILITIES
-from zentao_cli.modules.efforts.capabilities import CAPABILITIES as EFFORT_CAPABILITIES
-from zentao_cli.modules.tasks.capabilities import CAPABILITIES as TASK_CAPABILITIES
-from zentao_cli.workflows.daily.capabilities import CAPABILITIES as DAILY_CAPABILITIES
+from zentao_cli.domain import OperationCapability
+from zentao_cli.modules.bugs import CAPABILITIES as BUG_CAPABILITIES
+from zentao_cli.modules.catalog import CAPABILITIES as CATALOG_CAPABILITIES
+from zentao_cli.modules.efforts import CAPABILITIES as EFFORT_CAPABILITIES
+from zentao_cli.modules.tasks import CAPABILITIES as TASK_CAPABILITIES
+from zentao_cli.workflows.daily import CAPABILITIES as DAILY_CAPABILITIES
 
 
 def capability_catalog() -> list[OperationCapability]:

@@ -1,6 +1,6 @@
 from typing import Protocol
 
-from zentao_cli.domain.json import JsonObject
+from zentao_cli.domain import JsonObject
 
 from .models import Effort, EffortInput
 

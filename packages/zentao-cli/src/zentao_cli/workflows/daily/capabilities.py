@@ -1,7 +1,6 @@
 """Daily workflow implementation inventory."""
 
-from zentao_cli.domain.access import BackendName
-from zentao_cli.domain.capabilities import OperationCapability
+from zentao_cli.domain import BackendName, OperationCapability
 
 from .models import DailyOperation
 

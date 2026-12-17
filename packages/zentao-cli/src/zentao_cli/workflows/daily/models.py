@@ -7,8 +7,8 @@ from typing import Literal
 
 from pydantic import Field
 
-from zentao_cli.domain.access import DomainModel
-from zentao_cli.modules.efforts.models import Effort
+from zentao_cli.domain import DomainModel
+from zentao_cli.modules.efforts import Effort
 
 
 class Coverage(StrEnum):

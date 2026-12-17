@@ -6,14 +6,14 @@ from typing import Literal
 
 from pydantic import Field, JsonValue, model_validator
 
-from zentao_cli.domain.access import DomainModel
+from zentao_cli.domain import DomainModel
 from zentao_cli.modules.bugs.constants import (
     EVIDENCE_EXTENSION,
     MAX_EVIDENCE_BYTES,
     MAX_EVIDENCE_FILES,
 )
 from zentao_cli.modules.bugs.enums import BugOperation
-from zentao_cli.platform.operations.workflow import OperationPlan, TargetedPlan
+from zentao_cli.platform import OperationPlan, TargetedPlan
 
 
 class EvidenceFile(DomainModel):

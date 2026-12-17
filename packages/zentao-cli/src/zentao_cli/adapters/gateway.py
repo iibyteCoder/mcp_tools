@@ -11,9 +11,9 @@ from zentao_cli.adapters.http import JSON_MEDIA_TYPE
 from zentao_cli.adapters.http_client import create_client
 from zentao_cli.adapters.legacy import LegacySessionBackend
 from zentao_cli.adapters.ports import BackendPort
-from zentao_cli.adapters.probe import parse_login_page
 from zentao_cli.adapters.rest import RestV1Backend
 from zentao_cli.domain import (
+    DEFAULT_CONCURRENCY,
     ApiError,
     AuthenticationError,
     AuthenticationState,
@@ -26,8 +26,9 @@ from zentao_cli.domain import (
     Profile,
     SessionExpiredError,
 )
-from zentao_cli.domain.limits import DEFAULT_CONCURRENCY
 from zentao_cli.version import __version__
+
+from .probing import parse_login_page
 
 ReadResult = TypeVar("ReadResult")
 

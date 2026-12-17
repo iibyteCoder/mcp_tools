@@ -1,5 +1,1 @@
-"""Explicit business operation registration and journal dispatch."""
-
-from .registry import OperationHandler, OperationRegistry, OperationService
-
-__all__ = ["OperationHandler", "OperationRegistry", "OperationService"]
+"""Internal operation registry implementation; public names live on zentao_cli.platform."""

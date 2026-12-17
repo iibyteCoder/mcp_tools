@@ -6,7 +6,7 @@ from uuid import uuid4
 import pytest
 
 from zentao_cli.domain import CommandError
-from zentao_cli.platform.operations import OperationRegistry, OperationService
+from zentao_cli.platform import OperationRegistry, OperationService
 from zentao_cli.platform.operations.store import OperationStore
 
 

@@ -15,8 +15,7 @@ from collections.abc import Iterable, Sequence
 from pathlib import Path
 from typing import Final
 
-from zentao_cli.domain import CommandError
-from zentao_cli.domain.errors import ErrorCode
+from zentao_cli.domain import CommandError, ErrorCode
 from zentao_cli.modules.bugs.constants import (
     EVIDENCE_EXTENSION,
     MAX_EVIDENCE_BYTES,

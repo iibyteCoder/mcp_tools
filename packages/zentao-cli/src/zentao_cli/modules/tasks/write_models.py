@@ -9,8 +9,8 @@ from uuid import UUID
 
 from pydantic import Field, model_validator
 
-from zentao_cli.domain.access import DomainModel
-from zentao_cli.platform.operations.workflow import TargetedPlan
+from zentao_cli.domain import DomainModel
+from zentao_cli.platform import TargetedPlan
 
 from .enums import TaskOperation, TaskStatus, TaskWriteAction, TaskWriteOutcome
 from .models import TaskPrecondition

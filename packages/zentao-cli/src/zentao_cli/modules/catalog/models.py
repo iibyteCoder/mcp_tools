@@ -1,6 +1,6 @@
 """Catalog and identity references."""
 
-from zentao_cli.domain.access import DomainModel
+from zentao_cli.domain import DomainModel
 
 
 class ProjectSummary(DomainModel):

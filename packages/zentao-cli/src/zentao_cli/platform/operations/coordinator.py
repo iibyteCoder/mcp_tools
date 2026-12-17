@@ -4,9 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
 
-from zentao_cli.domain import CommandError
-from zentao_cli.domain.errors import ErrorCode, ExitCode, VendorRejectedError
-from zentao_cli.domain.json import JsonObject
+from zentao_cli.domain import CommandError, ErrorCode, ExitCode, JsonObject, VendorRejectedError
 from zentao_cli.platform.operations.models import (
     JournalRecord,
     OperationState,

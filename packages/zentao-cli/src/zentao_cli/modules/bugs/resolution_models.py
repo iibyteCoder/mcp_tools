@@ -6,9 +6,9 @@ from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from zentao_cli.domain.errors import CommandError, ErrorCode
+from zentao_cli.domain import CommandError, ErrorCode
 from zentao_cli.modules.bugs.enums import BugVendorField
-from zentao_cli.modules.catalog.builds import BuildReference, BuildSelection, resolve_build
+from zentao_cli.modules.catalog import BuildReference, BuildSelection, resolve_build
 
 
 class ResolveMode(StrEnum):

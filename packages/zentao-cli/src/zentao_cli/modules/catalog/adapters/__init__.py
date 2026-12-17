@@ -1,3 +1,1 @@
-from .gateway import CatalogGateway
-
-__all__ = ["CatalogGateway"]
+"""Internal catalog adapters; public names live on zentao_cli.modules.catalog."""

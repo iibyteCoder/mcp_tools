@@ -9,10 +9,8 @@ from uuid import UUID
 import click
 
 from zentao_cli.application import ZentaoApplication
-from zentao_cli.domain import CommandError
-from zentao_cli.domain.errors import ErrorCode
-from zentao_cli.domain.json import parse_json_object
-from zentao_cli.platform.operations.models import OperationResult
+from zentao_cli.domain import CommandError, ErrorCode, parse_json_object
+from zentao_cli.platform import OperationResult
 
 from .context import AppContext
 from .execution import execute

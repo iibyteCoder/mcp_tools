@@ -3,10 +3,10 @@
 from collections.abc import Mapping
 from typing import Protocol
 
-from zentao_cli.modules.catalog.models import ProjectSummary
+from zentao_cli.modules.catalog import ProjectSummary
 
 from .enums import TaskWriteAction
-from .models import Task, TaskEdit, TaskPrecondition
+from .models import Task, TaskPrecondition
 
 
 class CatalogQueryPort(Protocol):
@@ -19,7 +19,6 @@ class TaskPort(Protocol):
     async def actor(self) -> str: ...
     async def snapshot(self, task_id: int) -> TaskPrecondition: ...
     async def list(self, project_id: int, limit: int) -> list[Task]: ...
-    async def edit(self, task_id: int, before: TaskPrecondition, edit: TaskEdit) -> None: ...
 
 
 class TaskWritePort(Protocol):

@@ -3,8 +3,7 @@
 from __future__ import annotations
 
 from zentao_cli.application.ports import ProfileRepositoryPort
-from zentao_cli.domain import BackendName, Profile, normalize_base_url
-from zentao_cli.domain.json import JsonObject
+from zentao_cli.domain import BackendName, JsonObject, Profile, normalize_base_url
 
 
 class ProfileService:

@@ -24,12 +24,12 @@ def status_rejection(before: TaskPrecondition) -> str | None:
 
 
 def edit_rejection(before: TaskPrecondition) -> str | None:
-    """The v1 edit guard: identical conditions, wording kept for old callers."""
+    """Whether the task target can be edited: the same conditions as any write."""
     return shape_rejection(before) or status_rejection(before)
 
 
 def expected_state(task: Task, remaining: Decimal | None) -> tuple[TaskStatus, Decimal]:
-    """Derive Legacy behavior, including early v1 plans without expected fields."""
+    """Derive the Legacy status and remaining hours an edit is expected to produce."""
     status = task.status
     effective_remaining = task.remaining if remaining is None else remaining
     if task.status == TaskStatus.WAIT:

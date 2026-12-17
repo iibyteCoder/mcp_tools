@@ -44,7 +44,7 @@ from zentao_cli.modules.bugs.enums import (
     BugSeverity,
 )
 from zentao_cli.modules.bugs.models import BugDetail, BugSummary
-from zentao_cli.modules.catalog.models import PersonReference
+from zentao_cli.modules.catalog import PersonReference
 
 T = TypeVar("T")
 
