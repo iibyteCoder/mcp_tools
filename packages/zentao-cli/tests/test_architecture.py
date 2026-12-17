@@ -70,7 +70,7 @@ INTERNAL_PACKAGE_INITS: tuple[str, ...] = (
     "zentao_cli.modules.bugs.adapters",
     "zentao_cli.modules.catalog.adapters",
 )
-# Root facade keeps the README-documented public names (README.md:307).
+# Root facade keeps the three public names documented in README.
 ROOT_PUBLIC_NAMES: frozenset[str] = frozenset(
     {"CommandError", "CommandResult", "__version__"}
 )

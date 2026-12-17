@@ -26,7 +26,7 @@
 
 - `edit` 的载荷是发送前重读的整张任务表单叠加补丁与备注；`wait` 任务在已消耗工时>0 且剩余>0 时服务端联转为 `doing`，回读按派生状态校验。
 - `finish` 的载荷只含 `assignedTo`、`consumed`、`status=done`、`finishedDate`、`currentConsumed` 与 `comment`；完成日期默认当天。
-- `consumed` 是**求和后的总值**：服务端只认它。禅道完成页的 `currentConsumed` 只是 UI 输入，页面 JS 会在提交前把 `consumed` 改写为 `base + currentConsumed`。3.3.1 起 CLI 直接提交 `consumed=base+N`（N=`--consumed-hours`，默认 0）并同时带 `currentConsumed=N`，完成后 `left=0`。
+- `consumed` 是**求和后的总值**：服务端只认它。禅道完成页的 `currentConsumed` 只是 UI 输入，页面 JS 会在提交前把 `consumed` 改写为 `base + currentConsumed`。3.3.1 起 CLI 直接提交 `consumed=base+N`（N=`--consumed-hours`，默认 0）；`currentConsumed` 在 N>0 时为 `N`，N=0 时为 `"0.0"`（12.5.3 拒绝 `"0"` 与省略），完成后 `left=0`。
 - `finish` 不生成工时（effort）记录，只改任务的 `consumed`/`left`/`status`；需要 effort 行时用 `work effort add`。用法 A（只 finish）：`--consumed-hours N` → `consumed=base+N`，无 effort 行；用法 B（要 effort）：先 `work effort add --hours N --remaining 0`，再 `finish --consumed-hours 0`，避免重复计数。真机观测：任务 `done` 后补 effort 会刷新 `finishedDate`，所以 effort 先行、finish 收尾；若 effort add 已使任务进入 `done`，finish 按幂等返回 `already_satisfied`（零 POST），属预期结果。
 - `finish` 是终态写入：任务变 `done` 后只能在禅道侧重新激活，CLI 不提供回滚。状态不由字段补丁修改，命令不提供 `--status`。
 
@@ -41,8 +41,9 @@
 | `PRECONDITION_FAILED` | 计划后目标快照发生变化 |
 | `WRITE_VERIFICATION_FAILED` | POST 已发出，但回读未证明全部期望生效（字段/状态/历史备注不符） |
 | `WRITE_OUTCOME_UNKNOWN` | 写入已尝试但回读失败，含超时/5xx 后仍无法证明目标态 |
+| `API_ERROR` | 厂商在 HTTP 200 内层明确拒绝写入（`result=fail`，如 12.5.3 的 `"本次消耗"不能为0`）；journal 记 `rejected`，不重发；之后对同一记录 `ops apply`/`ops verify` 返回 `PRECONDITION_FAILED` |
 
-结果 `outcome` 只有 `finished`、`edited`、`already_satisfied`。计划阶段目标态已满足（已 `done`，或字段已等于目标且无新备注）即 `already_satisfied` 且零 POST；同一计划重复 apply 只做回读核验，不再发送写请求。计划 schema 为 `zentao-cli.task-write/v1`；旧 `zentao-cli.task-plan/v1` 记录仍可 `ops verify`/`ops resume`。POST 超时或 5xx 时先回读：证明生效则返回结果并带 `recovered_after_transport_error=true`，否则 `WRITE_OUTCOME_UNKNOWN`，均不重发。
+结果 `outcome` 只有 `finished`、`edited`、`already_satisfied`。计划阶段目标态已满足（已 `done`，或字段已等于目标且无新备注）即 `already_satisfied` 且零 POST；同一计划重复 apply 只做回读核验，不再发送写请求。计划 schema 为 `zentao-cli.task-write/v1`；旧 `zentao-cli.task-plan/v1` 记录不再核验：`ops verify`/`ops resume` 返回 `UNSUPPORTED_RECORD`，需重新生成计划。POST 超时或 5xx 时先回读：证明生效则返回结果并带 `recovered_after_transport_error=true`，否则 `WRITE_OUTCOME_UNKNOWN`，均不重发。
 
 - `WRITE_VERIFICATION_FAILED` 表示**部分生效**：写入请求已经发出，只是回读未能证明全部目标态，不是“没写”。禁止重发同一计划；先用 `project task show` 或 `ops show` 只读确认实际生效范围，再用新的、独立授权的动作补齐差异（例如补工时用 `work effort add`），并在报告中写明已发生与未证明的部分。
 

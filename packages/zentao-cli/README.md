@@ -2,7 +2,7 @@
 
 面向用户、脚本和智能体的禅道 CLI 3.3.1。按业务领域组织命令，支持 Bug 查询、证据导出、稳定账号指派与安全创建、任务查看、编辑与完成、工时登记与本人记录编辑、每日工作汇总。写操作共享冻结计划、操作记录和业务回读核验。
 
-当前已在禅道 12.4.2 Legacy Session API 上完成真实只读验证。REST v1 adapter 已隔离，但尚无真实新版环境验收，且明确报告不支持 Bug workflow。
+当前已在禅道 12.4.2 Legacy Session API 上完成真实只读验证；任务编辑/完成与工时新增/编辑在本地禅道 12.5.3（`--profile local`）完成过真写回归。REST v1 adapter 已隔离，但尚无真实新版环境验收，且明确报告不支持 Bug workflow。
 
 ## 安装
 
@@ -241,7 +241,7 @@ zentao-cli --profile company --json ops verify OPERATION_UUID
 
 独立备注、本人备注编辑及图片发布已在 Legacy 12.4.2 上实际核验。REST v1 暂不支持这些写入。`system capability` 给出操作级实现能力和限制，不能代表当前对象授权；未知权限如实报告 unknown。
 
-当前扩展规则见下方架构说明及 [ZENTAO.md](ZENTAO.md)；[EXTENSION-DESIGN.md](EXTENSION-DESIGN.md) 仅保留 2.2 历史设计。
+当前扩展规则与模块边界见 [ZENTAO.md](ZENTAO.md) 与下方架构说明。
 
 ## 任务、工时与日报
 
@@ -263,15 +263,15 @@ zentao-cli --profile company --json work daily export --task-id 123 --date 2026-
   --format markdown --output daily.md
 ```
 
-任务编辑、任务完成、工时新增和本人记录编辑默认生成计划，显式 `--execute` 才执行。`project task edit` 接受 `--name`、`--description-file`、`--assigned-to`、`--pri 1-4`、`--estimate`、`--remaining`、`--real-started`、`--deadline`，并可用 `--comment/--comment-file` 只写一条独立备注；`project task finish` 是终态动作，任务变 `done`、完成备注必填（`--comment` 或 `--comment-file`），完成日期默认当天、`--consumed-hours N` 表示本次新增消耗（默认 0）；`consumed` 是求和后的总值，服务端只认它，完成页的 `currentConsumed` 只是 UI 输入（页面 JS 会在提交前改写为 `base+currentConsumed`），3.3.1 起 CLI 直接提交 `consumed=base+N` 且仍带 `currentConsumed=N`，完成后 `left=0`；完成后只能在禅道侧重新激活。`finish` 只接受 `--assigned-to`，其余字段不是它的参数。两者计划 schema 为 `zentao-cli.task-write/v1`：计划阶段零 POST，apply 前重读快照，回读按补丁值与动作期望校验，目标态已满足时返回 `already_satisfied` 且零 POST，POST 超时先回读不重发；命令不提供 `--status`，状态只能由动作命令改变。旧 `zentao-cli.task-plan/v1` 记录在 `ops verify`/`ops resume` 时返回 `UNSUPPORTED_RECORD`，请重新生成计划。
+任务编辑、任务完成、工时新增和本人记录编辑默认生成计划，显式 `--execute` 才执行。`project task edit` 接受 `--name`、`--description-file`、`--assigned-to`、`--pri 1-4`、`--estimate`、`--remaining`、`--real-started`、`--deadline`，并可用 `--comment/--comment-file` 只写一条独立备注；`project task finish` 是终态动作，任务变 `done`、完成备注必填（`--comment` 或 `--comment-file`），完成日期默认当天、`--consumed-hours N` 表示本次新增消耗（默认 0）；`consumed` 是求和后的总值，服务端只认它，完成页的 `currentConsumed` 只是 UI 输入（页面 JS 会在提交前改写为 `base+currentConsumed`），3.3.1 起 CLI 直接提交 `consumed=base+N`：`currentConsumed` 在 N>0 时为 `N`，N=0 时为 `"0.0"`（12.5.3 拒绝 `"0"` 与省略），完成后 `left=0`；完成后只能在禅道侧重新激活。`finish` 只接受 `--assigned-to`，其余字段不是它的参数。两者计划 schema 为 `zentao-cli.task-write/v1`：计划阶段零 POST，apply 前重读快照，回读按补丁值与动作期望校验，目标态已满足时返回 `already_satisfied` 且零 POST，POST 超时先回读不重发；命令不提供 `--status`，状态只能由动作命令改变。旧 `zentao-cli.task-plan/v1` 记录在 `ops verify`/`ops resume` 时返回 `UNSUPPORTED_RECORD`，请重新生成计划。
 
-`finish` 只改任务的 `consumed`/`left`/`status`，不生成工时记录；需要 effort 行时先 `work effort add --hours N --remaining 0`，再 `finish --consumed-hours 0`，避免重复计数（真机观测：任务 `done` 后补 effort 会刷新 `finishedDate`，故 effort 先行、finish 收尾）。写入后回读不符返回 `WRITE_VERIFICATION_FAILED`：此时 POST 已发出但未能证明全部生效，禁止自动重发；先用 `project task show` 或 `ops show` 只读确认，再用独立授权的动作补齐（如 `work effort add`）。
+`finish` 只改任务的 `consumed`/`left`/`status`，不生成工时记录；需要 effort 行时先 `work effort add --hours N --remaining 0`，再 `finish --consumed-hours 0`，避免重复计数（真机观测：任务 `done` 后补 effort 会刷新 `finishedDate`，故 effort 先行、finish 收尾）。写入后回读不符返回 `WRITE_VERIFICATION_FAILED`：此时 POST 已发出但未能证明全部生效，禁止自动重发；先用 `project task show` 或 `ops show` 只读确认，再用独立授权的动作补齐（如 `work effort add`）。HTTP 200 外层 `status=success` 但 `data` 内层 `result=fail` 属厂商明确拒绝（如 12.5.3 拒绝 `"本次消耗"不能为0`）：返回 `API_ERROR`（退出码 4）、journal 记 `rejected`、不调用回读也不重发；之后对同一记录 `ops apply`/`ops verify` 返回 `PRECONDITION_FAILED`，需重新生成计划。
 
-工时写入要求明确填写剩余工时估计，不会把已用工时机械地从旧估计中扣除。`work effort edit EFFORT_ID` 使用与新增相同的任务、日期、工时和工作内容参数，仅允许编辑当前账号自己的记录。日报按工作日期和作者汇总指定项目或任务范围；未指定范围时查询可见项目；多任务工时以 Decimal 累加，不根据记录创建时间推断工作日期。后端不支持的行为显式失败。新增任务和工时能力的真实服务覆盖以本次验收报告为准。
+工时写入要求明确填写剩余工时估计，不会把已用工时机械地从旧估计中扣除。`work effort edit EFFORT_ID` 使用与新增相同的任务、日期、工时和工作内容参数，仅允许编辑当前账号自己的记录。日报按工作日期和作者汇总指定项目或任务范围；未指定范围时查询可见项目；多任务工时以 Decimal 累加，不根据记录创建时间推断工作日期。后端不支持的行为显式失败。本地 12.5.3 真写回归覆盖 `task edit`、`work effort add` 与 `task finish`（见 [tests/TEST.md](tests/TEST.md)）；`company` 未执行写。
 
 任务列表默认筛选本人，`--assigned-to all` 查询全部指派人。日报枚举全部状态和指派人的任务，再按工时作者筛选，防止漏掉已转派、已关闭任务。`complete: false` 表示范围内存在失败或截断，`hours` 只是已读取记录的合计。范围仅涵盖账号可见数据。
 
-当前写入适配器针对 Legacy 12.4.2：任务编辑与完成支持未开始、进行中或暂停的单人根任务；工时写入不支持多人、父子任务及已关闭/取消任务。任务状态和指派可能随剩余工时发生服务端联动，计划展示影响，执行后核验。REST 的任务/工时暂未实现。客户端使用 Decimal；禅道数据库使用 FLOAT，任意精度不能保证，回读不符时不标记成功。没有执行真实任务或工时写入验收。
+当前写入适配器基于 Legacy 12.4.2 路由：任务编辑与完成支持未开始、进行中或暂停的单人根任务；工时写入不支持多人、父子任务及已关闭/取消任务。任务状态和指派可能随剩余工时发生服务端联动，计划展示影响，执行后核验。REST 的任务/工时暂未实现。客户端使用 Decimal；禅道数据库使用 FLOAT，任意精度不能保证，回读不符时不标记成功。本地禅道 12.5.3 已完成真写回归（`task edit` / `work effort add` / `task finish` 各一次；`task finish` 默认 0 工时与 `--consumed-hours 1` 均回读 verified）；`company` 未执行写。
 
 ## 安全 Raw 读取
 
@@ -281,7 +281,7 @@ zentao-cli --profile company --json debug raw get product-all.json --select /pro
 zentao-cli --profile company --json debug raw get product-all.json --view full --output .zentao\product-all.json
 ```
 
-Raw 默认只返回 `type/count/keys` 摘要；字段投影采用标准 JSON Pointer。只有显式 `--view full` 才向 stdout 返回完整安全结果，默认限制 256 KiB；大结果应使用 `--select` 或 `--output`。文件统一按 UTF-8 原子写入。`debug raw get` 只接受相对路径且只提供 GET；不存在通用 POST、批量解决或绕过确认的入口。
+Raw 默认只返回 `type/count/keys` 摘要；字段投影采用标准 JSON Pointer。只有显式 `--view full` 才向 stdout 返回完整安全结果，默认限制 256 KiB；大结果应使用 `--select` 或 `--output`。文件统一按 UTF-8 原子写入。`debug raw get` 只接受相对路径且只提供 GET；不存在通用 POST、批量解决或绕过授权的入口。
 
 ## 架构
 
@@ -316,15 +316,6 @@ composition -> typed services + operations registry
 
 ## 开发与验证
 
-```powershell
-uv run ruff format --check src tests
-uv run ruff check src tests
-uv run mypy --strict src
-uv run pytest -m "not live" -v
+门禁命令与最近一次实测见 [tests/TEST.md](tests/TEST.md)「当前门禁」：`uv lock --check` → ruff → mypy（包级配置）→ 仓库根 `pytest tests -q` → 包内 `pytest -m "not live"` → 架构测试。`uv sync` 只在仓库根执行；`mypy` 必须带 `--config-file packages/zentao-cli/pyproject.toml`（`python_version=3.11`）。
 
-uv tool install --editable . --force
-$env:CLI_ANYTHING_FORCE_INSTALLED='1'
-uv run pytest -m "not live" -v
-```
-
-真实服务测试从 `ZENTAO_E2E_BASE_URL`、`ZENTAO_E2E_ACCOUNT`、`ZENTAO_E2E_PASSWORD` 取得临时凭据。该套件不调用 `ops apply`、`ops resume` 或 `--execute`。
+真实服务测试从 `ZENTAO_E2E_BASE_URL`、`ZENTAO_E2E_ACCOUNT`、`ZENTAO_E2E_PASSWORD` 取得临时凭据。该套件只读，不调用 `ops apply`、`ops resume` 或 `--execute`。强制使用已安装入口时设 `CLI_ANYTHING_FORCE_INSTALLED='1'`。

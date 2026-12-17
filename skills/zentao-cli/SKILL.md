@@ -236,10 +236,11 @@ zentao-cli --profile company --json ops apply --plan-file finish-plan.json
 zentao-cli --profile company --json project task edit 54084 --comment "已核对任务范围" --plan-out edit-plan.json
 ```
 
-- `edit` 接受 `--name`、`--description-file`、`--assigned-to`、`--pri`、`--estimate`、`--remaining`、`--real-started`、`--deadline` 八个字段；`finish` 只接受 `--assigned-to`，完成日期与新增消耗走 `--finished-date`（默认当天）和 `--consumed-hours N`（本次新增消耗，默认 0）。`consumed` 是求和后的总值：CLI 提交 `consumed=base+N` 并同时带 `currentConsumed=N`；服务端只认 `consumed`，完成页的 `currentConsumed` 只是 UI 输入。完成后 `left=0`。其余字段不是它的参数（传入即用法错误），计划阶段失败一律零 POST。
+- `edit` 接受 `--name`、`--description-file`、`--assigned-to`、`--pri`、`--estimate`、`--remaining`、`--real-started`、`--deadline` 八个字段；`finish` 只接受 `--assigned-to`，完成日期与新增消耗走 `--finished-date`（默认当天）和 `--consumed-hours N`（本次新增消耗，默认 0）。`consumed` 是求和后的总值：CLI 提交 `consumed=base+N`；`currentConsumed` 在 N>0 时为 `N`，N=0 时为 `"0.0"`（12.5.3 拒绝 `"0"` 与省略）；服务端只认 `consumed`，完成页的 `currentConsumed` 只是 UI 输入。完成后 `left=0`。其余字段不是它的参数（传入即用法错误），计划阶段失败一律零 POST。
 - 状态不能当字段改：命令不提供 `--status`，状态只能由动作命令改变。
 - apply 前重读同一份快照，漂移返回 `PRECONDITION_FAILED`；回读按补丁值与动作期望（`finish` 校验 `status/finishedDate/consumed/left` 和新 `finished` 历史备注）判定，不符返回 `WRITE_VERIFICATION_FAILED`（POST 已发出、回读未证明全部生效；禁止自动重发，先用 `project task show`/`ops show` 只读确认，再用独立授权动作补齐）。
 - 幂等：目标态已满足（已 `done`，或字段已等于目标且无新备注）在计划阶段判 `already_satisfied` 且零 POST；同一计划重复 apply 只回读核验。POST 超时先回读，达成目标态才算成功，否则 `WRITE_OUTCOME_UNKNOWN`，均不重发。
+- 厂商在 HTTP 200 内层返回 `result=fail` 属明确拒绝（例如 12.5.3 的 `"本次消耗"不能为0`）：CLI 返回 `API_ERROR`（退出码 4），journal 记 `rejected`，不重发；之后对同一记录 `ops apply`/`ops verify` 返回 `PRECONDITION_FAILED`，需重新生成计划。
 - `finish` 不生成工时记录，只改任务 `consumed`/`left`/`status`；需要 effort 行时先 `work effort add --hours N --remaining 0`，再 `finish --consumed-hours 0`，避免重复计数。真机观测：任务 `done` 后补 effort 会刷新 `finishedDate`，所以 effort 先行、finish 收尾。
 - 只有单人根任务且状态为 `wait/doing/pause` 可写；多人、子任务、`closed/cancel` 返回 `TASK_WRITE_UNSUPPORTED`。finish 是终态写入，不可自动回滚。
 

@@ -14,7 +14,7 @@ composition -> typed services + platform operations registry
 
 ## 深模块与 seam
 
-- `composition.py` 组装类型化服务容器，presentation 通过 `bugs`、`catalog`、`files`、`raw`、`ops` 等具名服务调用业务能力。Bug 与目录的用例和 adapter 分属 `modules/bugs`、`modules/catalog`，不再通过单一应用 Facade 路由所有资源。
+- `composition.py` 组装类型化服务容器，presentation 通过 `bugs`、`bug_ops`、`bug_creation`、`catalog`、`tasks`、`task_writes`、`efforts`、`effort_edits`、`daily`、`files`、`raw`、`ops` 等具名服务调用业务能力。Bug 与目录的用例和 adapter 分属 `modules/bugs`、`modules/catalog`，不再通过单一应用 Facade 路由所有资源。
 - 共享 backend 接口仅包含身份、文件和 raw。业务模块定义自己的 `BugPort`、`CatalogPort`、`TaskPort`、`EffortPort`，新增资源不修改共享 backend 接口。
 - `LegacySessionBackend` 和 `RestV1Backend` 管理身份及传输；业务 Legacy/REST 适配器归模块所有，通过窄传输接口调用。测试以受控 HTTP 或业务 port 替代外部禅道。
 - `AuthenticationCoordinator` 是唯一认证策略入口；Session vault 只负责文件缓存持久化和 profile 指纹级跨进程锁，业务命令不感知缓存。
@@ -24,7 +24,7 @@ composition -> typed services + platform operations registry
 ## 包公共面（`__init__.py`）
 
 - 公共面单位是架构包（与 `tests/test_architecture.py` 的 `_package_node` 一致）：`zentao_cli`（root）、`domain`、`application`、`adapters`、`platform`、`modules.bugs`、`modules.catalog`、`modules.efforts`、`modules.tasks`、`workflows.daily`、`rendering`、`bootstrap`、`presentation` 共 13 个门面。每个门面的 `__init__.py` 只做三件事：模块 docstring、从包内模块 `from .<mod> import ...` 重导出、`__all__`；不写函数、类或其它逻辑。
-- `__all__` = 被其他架构包在 `src` 中实际 import 的名字（AST 门禁校验「每个导出名都有跨包消费者」）；root 额外保留 README 架构节（README.md:307）的 3 个公开名 `CommandError`、`CommandResult`、`__version__`。
+- `__all__` = 被其他架构包在 `src` 中实际 import 的名字（AST 门禁校验「每个导出名都有跨包消费者」）；root 额外保留 README 架构节公开的 3 个名字 `CommandError`、`CommandResult`、`__version__`。
 - `src` 跨架构包 import 只走门面：`from zentao_cli.<arch> import <name>`（同一目标包合并）；包内模块之间可继续深导入/相对导入。顶层单文件模块 `files`、`security`、`version`、`composition` 没有 `__init__`，保持 `from zentao_cli.<module> import ...`。
 - 子包是内部实现：`platform.operations`、`modules.bugs.adapters`、`modules.catalog.adapters` 与 `modules` 的 `__init__.py` 只留 docstring；它们的名字由父架构包门面导出（如 `from zentao_cli.platform import OperationRegistry`、`from zentao_cli.modules.bugs import BugGateway`）。
 - 门面不得导出与直属子模块/子包同名的名字（遮蔽）：`presentation` 只导出 `main`（`cli` 命令组归 `zentao_cli.presentation.cli`）；`adapters.probe` 模块改名为 `probing.py`，门面导出函数 `probe`。
@@ -48,7 +48,7 @@ composition -> typed services + platform operations registry
 - 可指派账号：`bug-ajaxLoadAssignedTo-{project_id}.json`（有项目）或 `bug-ajaxLoadProjectTeamMembers-{product_id}.json`（无项目），返回 HTML `<select>`
 - 创建页与提交：`bug-create-{product_id}-{branch}-{module_id}-{project_id}.html`；GET 读取表单，POST 回同一页面
 
-解决 POST 只允许：`resolution`、`resolvedBuild`、`duplicateBug`、`assignedTo`、`comment`。没有通用写 Raw、通用 POST、批量解决或跳过确认的入口。
+解决 POST 只允许：`resolution`、`resolvedBuild`、`duplicateBug`、`assignedTo`、`comment`。没有通用写 Raw、通用 POST、批量解决或绕过授权的入口。
 
 2.2 增加三个精确映射：仅备注 `bug-edit-{id}-true.json`（comment/uid）、编辑本人备注 `action-editComment-{actionId}.json`（lastComment/uid）、编辑器图片 `file-ajaxUpload-{uid}.json`（imgFile）。HTML 和站点根路径只由 Legacy adapter 生成。不能直接提交 `{id.png}` 占位符，HTML 净化会将它转义；需使用站点根目录下的 file-read 路径，由服务端处理。
 
@@ -56,7 +56,7 @@ composition -> typed services + platform operations registry
 
 ## 写入能力扩展（3.1）
 
-`platform/operations/` 提供记录存储、显式操作注册、发送前记录和核验调度。Bug 的 `comments.py`、`resolution.py`、`operations.py` 及任务/工时服务提供业务特有的验证。`OperationStore` 保存带摘要的计划和步骤状态，以进程锁防止同一操作竞争。计划模型归业务模块，`application/capabilities.py` 组合模块离线能力声明，服务器支持与对象权限保持 unknown 直到取得证据。
+`platform/operations/` 提供记录存储、显式操作注册、发送前记录和核验调度。Bug 的 `comments.py`、`resolution.py`、`operations.py`、任务的 `write_engine.py` 与工时的 `service.py` 提供业务特有的验证。`OperationStore` 保存带摘要的计划和步骤状态，以进程锁防止同一操作竞争。计划模型归业务模块，`application/capabilities.py` 组合模块离线能力声明，服务器支持与对象权限保持 unknown 直到取得证据。
 
 新模块通过 `OperationRegistry.register(operation, handler)` 接入 `ops apply/verify/resume`，无需修改中央操作分支。处理器实现 apply、verify、resume；尚未提交的计划不能核验为成功，已尝试但结果未知的写入只能回读。旧版操作记录仍可用 `ops show` 查看，但不再核验：缺少当前 `schema_version` 的解决/创建记录，以及旧 `zentao-cli.task-plan/v1` 任务计划，在 verify/resume 时返回 `UNSUPPORTED_RECORD`，需用当前版本重新生成计划。
 
@@ -66,7 +66,7 @@ composition -> typed services + platform operations registry
 
 Bug assign 复用通用冻结变更工作流：计划固定服务器范围、当前操作账号、Bug 前置字段和稳定负责人账号；执行只提交 `assignedTo`，回读同时验证目标账号和非目标业务字段保持不变。Legacy 使用 `assignTo` 专用路由，REST v1 明确不可用。
 
-写入失败语义分三类：回读完整匹配才返回 `verified: true`；HTTP 200 外层 `status=success` 但 `data` 内层 `result=fail` 属厂商明确拒绝（例如 12.5.3 `finish` 的 `"本次消耗"不能为0`，零工时因此改以 `currentConsumed=0.0` 提交），抛出 `VendorRejectedError`，journal 状态与提交步骤记为 `rejected`，`ops apply`/`ops verify` 返回 `PRECONDITION_FAILED` 并提示重新生成计划，不调用回读、不自动重发；真超时后按回读认领，回读不匹配记 `WRITE_VERIFICATION_FAILED`，结果未知记 `WRITE_OUTCOME_UNKNOWN`，均不自动重发。
+写入结果与失败语义：回读完整匹配才返回 `verified: true`；HTTP 200 外层 `status=success` 但 `data` 内层 `result=fail` 属厂商明确拒绝（例如 12.5.3 `finish` 的 `"本次消耗"不能为0`，零工时因此改以 `currentConsumed=0.0` 提交），抛出 `VendorRejectedError`，journal 状态与提交步骤记为 `rejected`；该次 apply 返回 `API_ERROR`（退出码 4，`details.recovery=plan`、`retry_safe=false`），之后对同一记录的 `ops apply`/`ops verify` 返回 `PRECONDITION_FAILED` 并提示重新生成计划——不调用回读、不自动重发。真超时后按回读认领，回读不匹配记 `WRITE_VERIFICATION_FAILED`，结果未知记 `WRITE_OUTCOME_UNKNOWN`，均不自动重发。
 
 ## 创建能力（3.2）
 
