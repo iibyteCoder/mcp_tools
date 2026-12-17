@@ -229,17 +229,12 @@ class CommentWorkflow:
             "evidence_verification": "action_image_src_and_download_sha256",
         }
 
-    async def apply(
-        self, plan: CommentPlan | JsonObject, *, confirm: int | None = None
-    ) -> JsonObject:
+    async def apply(self, plan: CommentPlan | JsonObject) -> JsonObject:
         self._supported()
         typed = plan if isinstance(plan, CommentPlan) else CommentPlan.model_validate(plan)
         document = (
             plan if isinstance(plan, dict) else parse_json_object(plan.model_dump(mode="json"))
         )
-        expected = typed.bug_id if confirm is None else confirm
-        if expected != typed.bug_id:
-            raise CommandError(ErrorCode.CONFIRMATION_MISMATCH, "确认值必须与 Bug ID 一致")
         outcome = await self.pipeline.apply(self, typed, document)
         return outcome.result
 

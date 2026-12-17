@@ -8,11 +8,10 @@ from typing import Any
 from prompt_toolkit import PromptSession
 from prompt_toolkit.history import FileHistory
 from rich.console import Console
-from rich.table import Table
 
 
 class ReplSkin:
-    """统一交互式终端的横幅、提示符、帮助与反馈。"""
+    """统一交互式终端的横幅、提示符与反馈。"""
 
     def __init__(self, software: str, version: str) -> None:
         self.software = software
@@ -31,17 +30,8 @@ class ReplSkin:
         suffix = f" [{context['context']}]" if context.get("context") else ""
         return session.prompt(f"zentao{suffix}> ").strip()
 
-    def help(self, commands: dict[str, str]) -> None:
-        table = Table("Command", "Purpose")
-        for command, purpose in commands.items():
-            table.add_row(command, purpose)
-        self.console.print(table)
-
     def error(self, message: str) -> None:
         self.console.print(f"[red]✗[/] {message}")
-
-    def success(self, message: str) -> None:
-        self.console.print(f"[green]✓[/] {message}")
 
     def print_goodbye(self) -> None:
         self.console.print("[dim]禅道交互会话已结束。[/]")

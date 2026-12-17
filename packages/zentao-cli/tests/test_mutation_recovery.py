@@ -47,7 +47,7 @@ async def test_images_must_be_linked_and_downloaded_for_verification(tmp_path):
         path.write_bytes(b"\x89PNG\r\n\x1a\n" + bytes([i]))
         paths.append(path)
     plan = await flow.plan(7, "三张证据", tuple(paths))
-    result = await flow.apply(plan, confirm=7)
+    result = await flow.apply(plan)
     assert result["file_ids"] == [101, 102, 103]
     assert result["verified"]
     assert (await flow.verify(str(plan.operation_id)))["verified"]
@@ -61,10 +61,10 @@ async def test_partial_upload_cannot_be_replayed(tmp_path):
     path.write_bytes(b"\x89PNG\r\n\x1a\n123")
     plan = await flow.plan(7, "证据", (path, path))
     with pytest.raises(CommandError) as raised:
-        await flow.apply(plan, confirm=7)
+        await flow.apply(plan)
     assert raised.value.code == "WRITE_PARTIALLY_APPLIED"
     with pytest.raises(CommandError):
-        await flow.apply(plan, confirm=7)
+        await flow.apply(plan)
     assert gateway.upload_calls == 2 and gateway.writes == 0
 
 
@@ -75,7 +75,7 @@ async def test_unlinked_image_is_not_success(tmp_path):
     path.write_bytes(b"\x89PNG\r\n\x1a\n123")
     plan = await flow.plan(7, "证据", (path,))
     with pytest.raises(CommandError) as raised:
-        await flow.apply(plan, confirm=7)
+        await flow.apply(plan)
     assert raised.value.code == "WRITE_VERIFICATION_FAILED"
 
 
@@ -89,7 +89,7 @@ async def test_old_matching_comment_cannot_verify_new_operation(tmp_path):
     flow = workflow(tmp_path, gateway)
     plan = await flow.plan(7, "旧备注", ())
     with pytest.raises(CommandError):
-        await flow.apply(plan, confirm=7)
+        await flow.apply(plan)
 
 
 async def test_modified_plan_for_same_operation_is_rejected(tmp_path):
@@ -97,7 +97,7 @@ async def test_modified_plan_for_same_operation_is_rejected(tmp_path):
     flow = workflow(tmp_path, gateway)
     plan = await flow.plan(7, "正文", ())
     with pytest.raises(CommandError) as raised:
-        await flow.apply(plan.model_copy(update={"body": "其他正文"}), confirm=7)
+        await flow.apply(plan.model_copy(update={"body": "其他正文"}))
     assert raised.value.code == "INPUT_CHANGED"
     assert gateway.writes == 0
 
@@ -112,7 +112,7 @@ async def test_sending_record_after_crash_only_verifies(tmp_path):
     record["steps"]["submit"] = {"state": "sending"}
     flow.store.save(record)
     with pytest.raises(CommandError):
-        await flow.apply(plan, confirm=7)
+        await flow.apply(plan)
     assert gateway.writes == 0
 
 
@@ -121,7 +121,7 @@ async def test_operation_lock_prevents_competing_process(tmp_path):
     flow = workflow(tmp_path, gateway)
     plan = await flow.plan(7, "正文", ())
     with flow.store.lock(str(plan.operation_id)), pytest.raises(Timeout):
-        await workflow(tmp_path, gateway).apply(plan, confirm=7)
+        await workflow(tmp_path, gateway).apply(plan)
     assert gateway.writes == 0
 
 
@@ -138,12 +138,12 @@ async def test_edit_own_comment_uses_existing_action_and_rejects_stale_content(t
     gateway = EditGateway()
     flow = workflow(tmp_path, gateway)
     plan = await flow.plan(7, "修正说明", (), edit_action=1)
-    result = await flow.apply(plan, confirm=7)
+    result = await flow.apply(plan)
     assert result["action_id"] == 1 and gateway.writes == 1
     plan2 = await flow.plan(7, "修正说明2", (), edit_action=1)
     gateway.after = detail([(1, "另一处更改")])
     with pytest.raises(CommandError) as raised:
-        await flow.apply(plan2, confirm=7)
+        await flow.apply(plan2)
     assert raised.value.code == "PLAN_STALE"
     assert gateway.writes == 1
 

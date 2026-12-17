@@ -47,7 +47,6 @@ ERROR_CODE_VALUES = (
     "BUILD_SCOPE_REQUIRED",
     "CAPABILITY_UNAVAILABLE",
     "CONFIGURATION_ERROR",
-    "CONFIRMATION_MISMATCH",
     "DUPLICATE_BUG_REQUIRED",
     "EXPORT_ERROR",
     "IDENTITY_UNVERIFIED",
@@ -95,7 +94,6 @@ EMITTED_CODE_VALUES = (
     "CAPABILITY_UNAVAILABLE",
     "COMMENT_REQUIRED",
     "CONFIGURATION_ERROR",
-    "CONFIRMATION_MISMATCH",
     "DUPLICATE_BUG_REQUIRED",
     "DUPLICATE_RECORD",
     "EMPTY_EDIT",
@@ -237,7 +235,6 @@ OPERATION_ERROR_MEMBER_NAMES = (
     "IDENTITY_UNVERIFIED",
     "TARGET_MISMATCH",
     "PERMISSION_DENIED",
-    "CONFIRMATION_MISMATCH",
     "PLAN_STALE",
     "STATUS_CONFLICT",
     "WRITE_PARTIALLY_APPLIED",
@@ -462,7 +459,7 @@ def test_module_private_error_enums_are_unchanged() -> None:
 
 def test_operation_error_is_a_compatibility_alias_of_error_code() -> None:
     assert OperationError is ErrorCode
-    assert len(OPERATION_ERROR_MEMBER_NAMES) == 18
+    assert len(OPERATION_ERROR_MEMBER_NAMES) == 17
     for name in OPERATION_ERROR_MEMBER_NAMES:
         assert OperationError[name] is ErrorCode[name]
 

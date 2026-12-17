@@ -15,8 +15,6 @@ from .models import TaskPrecondition
 from .policy import expected_state
 from .write_models import DATE_FORMAT, EMPTY_DATE, ZERO_HOURS, TaskWriteExpected, TaskWritePatch
 
-PatchValue = str | int | Decimal | date
-
 _HTML_TAG: Final = re.compile(r"<[^>]+>")
 _HTML_ENTITIES: Final = (
     ("&nbsp;", " "),

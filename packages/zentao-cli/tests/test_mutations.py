@@ -136,10 +136,10 @@ async def test_plan_is_zero_write_and_apply_is_verified_and_reusable(tmp_path):
     flow = workflow(tmp_path, gateway)
     plan = await flow.plan(7, "中文 <tag> & 数据\n第二行", ())
     assert gateway.writes == 0
-    result = await flow.apply(plan, confirm=7)
+    result = await flow.apply(plan)
     assert result["verified"] and result["action_id"] == 2
     assert gateway.writes == 1
-    result2 = await flow.apply(plan, confirm=7)
+    result2 = await flow.apply(plan)
     assert result2["verified"]
     assert gateway.writes == 1
 
@@ -158,22 +158,13 @@ async def test_write_outcomes_and_no_blind_retry(tmp_path, timeout, mutate, fail
     plan = await flow.plan(7, "证据", ())
     if expected:
         with pytest.raises(CommandError) as raised:
-            await flow.apply(plan, confirm=7)
+            await flow.apply(plan)
         assert raised.value.code == expected
         with pytest.raises(CommandError):
-            await flow.apply(plan, confirm=7)
+            await flow.apply(plan)
     else:
-        assert (await flow.apply(plan, confirm=7))["verified"]
+        assert (await flow.apply(plan))["verified"]
     assert gateway.writes == 1
-
-
-async def test_target_and_plan_input_change_rejected_before_write(tmp_path):
-    gateway = Gateway()
-    flow = workflow(tmp_path, gateway)
-    plan = await flow.plan(7, "正文", ())
-    with pytest.raises(CommandError):
-        await flow.apply(plan, confirm=8)
-    assert gateway.writes == 0
 
 
 async def test_unsupported_backend_cannot_write(tmp_path):
@@ -192,6 +183,6 @@ async def test_changed_attachment_rejected_before_upload(tmp_path):
     plan = await flow.plan(7, "证据", (image,))
     image.write_bytes(b"changed")
     with pytest.raises(CommandError) as raised:
-        await flow.apply(plan, confirm=7)
+        await flow.apply(plan)
     assert raised.value.code == "INPUT_CHANGED"
     assert gateway.writes == 0

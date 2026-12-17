@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 
 from zentao_cli.domain.json import JsonObject, parse_json_object
-from zentao_cli.modules.bugs.enums import BugActionType, BugVendorField
+from zentao_cli.modules.bugs.enums import BugVendorField
 from zentao_cli.modules.bugs.models import BugDetail, BugStatus
 from zentao_cli.modules.bugs.permissions import permission_denied
 from zentao_cli.modules.bugs.resolution_models import Resolution, ResolveIntent
@@ -97,12 +97,3 @@ def _reference_id(reference: EntityReference | None) -> int | None:
 
 def resolution_permission_denied(detail: BugDetail) -> bool:
     return permission_denied(detail.raw.get(BugVendorField.CAN_RESOLVE.value))
-
-
-def has_resolution_action(detail: BugDetail, expected_comment: str) -> bool:
-    resolved = [
-        action for action in detail.actions if action.action.casefold() == BugActionType.RESOLVED
-    ]
-    if not expected_comment:
-        return bool(resolved)
-    return any(action.comment_text == expected_comment for action in resolved)
